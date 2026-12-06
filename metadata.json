@@ -1,0 +1,6 @@
+{
+  "name": "Bangla Voice Typing",
+  "description": "Offline Bengali (Bangla) voice typing project for Windows 10/11 built with sherpa-onnx, sounddevice, and PySide6, ready for GitHub Actions build.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

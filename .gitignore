@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Models (large binaries downloaded by scripts/download_model.py or CI)
+models/
+
+# Build & packaging outputs
+build/
+dist/
+installer/Output/
+*.exe
+*.zip
+
+# Node / AI Studio preview tooling
+node_modules/
+coverage/
+.env*
+!.env.example
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+*.log

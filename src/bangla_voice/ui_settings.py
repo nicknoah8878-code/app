@@ -1,0 +1,209 @@
+"""Settings dialog for microphone, hotkey, typing method, model, and endpoints."""
+
+from __future__ import annotations
+
+import copy
+from typing import Optional
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QFileDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
+
+from bangla_voice.audio import list_input_devices, test_microphone
+from bangla_voice.config import AppConfig
+from bangla_voice.strings_bn import tr
+
+HOTKEY_KEYS = [
+    *[chr(c) for c in range(ord("A"), ord("Z") + 1)],
+    *[str(d) for d in range(0, 10)],
+    *[f"F{i}" for i in range(1, 13)],
+    "Space",
+]
+
+
+class SettingsDialog(QDialog):
+    """Modal settings window with Bengali/English support."""
+
+    def __init__(self, cfg: AppConfig, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._cfg = copy.deepcopy(cfg)
+        self._lang = cfg.language
+
+        self.setWindowTitle(tr(self._lang, "settings_title"))
+        self.setMinimumWidth(520)
+
+        root = QVBoxLayout(self)
+        form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+
+        self.combo_lang = QComboBox(self)
+        self.combo_lang.addItem(tr(self._lang, "lang_bn"), "bn")
+        self.combo_lang.addItem(tr(self._lang, "lang_en"), "en")
+        self.combo_lang.setCurrentIndex(0 if self._cfg.language == "bn" else 1)
+        form.addRow(tr(self._lang, "lbl_language"), self.combo_lang)
+
+        mic_row = QHBoxLayout()
+        self.combo_mic = QComboBox(self)
+        self.combo_mic.addItem(tr(self._lang, "mic_default"), None)
+        self._devices = list_input_devices()
+        selected_row = 0
+        for i, dev in enumerate(self._devices, start=1):
+            self.combo_mic.addItem(dev.name, dev.index)
+            if (self._cfg.mic_device_name and dev.name == self._cfg.mic_device_name) or (
+                self._cfg.mic_device_index is not None and dev.index == self._cfg.mic_device_index
+            ):
+                selected_row = i
+        self.combo_mic.setCurrentIndex(selected_row)
+
+        self.btn_mic_test = QPushButton(tr(self._lang, "btn_mic_test"), self)
+        self.btn_mic_test.clicked.connect(self._on_test_mic)
+        mic_row.addWidget(self.combo_mic, stretch=1)
+        mic_row.addWidget(self.btn_mic_test)
+        form.addRow(tr(self._lang, "lbl_mic"), mic_row)
+
+        self.lbl_mic_status = QLabel("", self)
+        self.lbl_mic_status.setWordWrap(True)
+        form.addRow("", self.lbl_mic_status)
+
+        hk_row = QHBoxLayout()
+        self.chk_ctrl = QCheckBox("Ctrl", self)
+        self.chk_alt = QCheckBox("Alt", self)
+        self.chk_shift = QCheckBox("Shift", self)
+        self.combo_key = QComboBox(self)
+        self.combo_key.addItems(HOTKEY_KEYS)
+
+        hk_parts = [p.strip().upper() for p in self._cfg.hotkey.split("+") if p.strip()]
+        self.chk_ctrl.setChecked("CTRL" in hk_parts or "CONTROL" in hk_parts)
+        self.chk_alt.setChecked("ALT" in hk_parts)
+        self.chk_shift.setChecked("SHIFT" in hk_parts)
+        main_key = next((p for p in hk_parts if p not in ("CTRL", "CONTROL", "ALT", "SHIFT", "WIN")), "B")
+        key_idx = self.combo_key.findText(main_key, Qt.MatchFlag.MatchFixedString)
+        if key_idx >= 0:
+            self.combo_key.setCurrentIndex(key_idx)
+
+        hk_row.addWidget(self.chk_ctrl)
+        hk_row.addWidget(self.chk_alt)
+        hk_row.addWidget(self.chk_shift)
+        hk_row.addWidget(QLabel(tr(self._lang, "lbl_key"), self))
+        hk_row.addWidget(self.combo_key)
+        hk_row.addStretch()
+        form.addRow(tr(self._lang, "lbl_hotkey"), hk_row)
+
+        self.combo_typing = QComboBox(self)
+        self.combo_typing.addItem(tr(self._lang, "method_unicode"), "unicode")
+        self.combo_typing.addItem(tr(self._lang, "method_clipboard"), "clipboard")
+        self.combo_typing.setCurrentIndex(0 if self._cfg.typing_method != "clipboard" else 1)
+        form.addRow(tr(self._lang, "lbl_typing_method"), self.combo_typing)
+
+        self.chk_trailing_space = QCheckBox(tr(self._lang, "chk_trailing_space"), self)
+        self.chk_trailing_space.setChecked(self._cfg.trailing_space)
+        form.addRow("", self.chk_trailing_space)
+
+        self.chk_start_windows = QCheckBox(tr(self._lang, "chk_start_windows"), self)
+        self.chk_start_windows.setChecked(self._cfg.start_with_windows)
+        form.addRow("", self.chk_start_windows)
+
+        model_row = QHBoxLayout()
+        self.edit_model_dir = QLineEdit(self._cfg.model_dir, self)
+        self.btn_browse_model = QPushButton(tr(self._lang, "btn_browse"), self)
+        self.btn_browse_model.clicked.connect(self._on_browse_model)
+        model_row.addWidget(self.edit_model_dir, stretch=1)
+        model_row.addWidget(self.btn_browse_model)
+        form.addRow(tr(self._lang, "lbl_model_dir"), model_row)
+
+        self.spin_threads = QSpinBox(self)
+        self.spin_threads.setRange(1, 16)
+        self.spin_threads.setValue(self._cfg.effective_num_threads())
+        form.addRow(tr(self._lang, "lbl_threads"), self.spin_threads)
+
+        self.combo_endpoint = QComboBox(self)
+        self.combo_endpoint.addItem(tr(self._lang, "ep_fast"), "fast")
+        self.combo_endpoint.addItem(tr(self._lang, "ep_normal"), "normal")
+        self.combo_endpoint.addItem(tr(self._lang, "ep_patient"), "patient")
+        ep_idx = self.combo_endpoint.findData(self._cfg.endpoint_sensitivity)
+        self.combo_endpoint.setCurrentIndex(ep_idx if ep_idx >= 0 else 1)
+        form.addRow(tr(self._lang, "lbl_endpoint"), self.combo_endpoint)
+
+        root.addLayout(form)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch()
+        self.btn_cancel = QPushButton(tr(self._lang, "btn_cancel"), self)
+        self.btn_cancel.clicked.connect(self.reject)
+        self.btn_save = QPushButton(tr(self._lang, "btn_save"), self)
+        self.btn_save.setDefault(True)
+        self.btn_save.clicked.connect(self._on_save)
+        btn_row.addWidget(self.btn_cancel)
+        btn_row.addWidget(self.btn_save)
+        root.addLayout(btn_row)
+
+    def _on_test_mic(self) -> None:
+        self.btn_mic_test.setEnabled(False)
+        self.btn_mic_test.setText(tr(self._lang, "btn_mic_testing"))
+        self.lbl_mic_status.setText("")
+        self.repaint()
+
+        dev_index = self.combo_mic.currentData()
+        ok, level, err = test_microphone(dev_index, duration_sec=1.0)
+        if not ok:
+            self.lbl_mic_status.setText(tr(self._lang, "mic_test_fail", detail=err))
+        elif level <= 1:
+            self.lbl_mic_status.setText(tr(self._lang, "mic_test_quiet"))
+        else:
+            self.lbl_mic_status.setText(tr(self._lang, "mic_test_ok", level=level))
+
+        self.btn_mic_test.setEnabled(True)
+        self.btn_mic_test.setText(tr(self._lang, "btn_mic_test"))
+
+    def _on_browse_model(self) -> None:
+        chosen = QFileDialog.getExistingDirectory(
+            self,
+            tr(self._lang, "lbl_model_dir"),
+            str(self._cfg.resolved_model_dir()),
+        )
+        if chosen:
+            self.edit_model_dir.setText(chosen)
+
+    def _build_hotkey_string(self) -> str:
+        mods: list[str] = []
+        if self.chk_ctrl.isChecked():
+            mods.append("Ctrl")
+        if self.chk_alt.isChecked():
+            mods.append("Alt")
+        if self.chk_shift.isChecked():
+            mods.append("Shift")
+        key = self.combo_key.currentText()
+        if not mods and not key.upper().startswith("F"):
+            mods = ["Ctrl", "Alt"]
+        return "+".join([*mods, key])
+
+    def _on_save(self) -> None:
+        self._cfg.language = str(self.combo_lang.currentData())
+        dev_idx = self.combo_mic.currentData()
+        self._cfg.mic_device_index = int(dev_idx) if dev_idx is not None else None
+        self._cfg.mic_device_name = (
+            self.combo_mic.currentText() if dev_idx is not None else ""
+        )
+        self._cfg.hotkey = self._build_hotkey_string()
+        self._cfg.typing_method = str(self.combo_typing.currentData())
+        self._cfg.trailing_space = self.chk_trailing_space.isChecked()
+        self._cfg.start_with_windows = self.chk_start_windows.isChecked()
+        self._cfg.model_dir = self.edit_model_dir.text().strip() or self._cfg.model_dir
+        self._cfg.num_threads = int(self.spin_threads.value())
+        self._cfg.apply_endpoint_preset(str(self.combo_endpoint.currentData()))
+        self.accept()
+
+    def updated_config(self) -> AppConfig:
+        return self._cfg

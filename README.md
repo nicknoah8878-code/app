@@ -1,11 +1,94 @@
-<div align="center">
+# বাংলা ভয়েস টাইপিং (Bangla Voice Typing)
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Windows 10 ও Windows 11 (64-bit)-এর জন্য সম্পূর্ণ **অফলাইন বাংলা ভয়েস টাইপিং** অ্যাপ। এটি `sherpa-onnx` ও CPU-ভিত্তিক Zipformer2 স্ট্রিমিং মডেল ব্যবহার করে, তাই ইনস্টলের পর কোনো ইন্টারনেট বা GPU ছাড়াই চলে (৪ GB RAM-এর সাধারণ পিসিতেও কাজ করে)।
 
-  <h1>Built with AI Studio</h2>
+---
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## ১. অ্যাপটি কী করে এবং এর সীমাবদ্ধতা (সততা ও বাস্তবতা)
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+- আপনি যেকোনো উইন্ডোজ অ্যাপে (যেমন: Notepad, MS Word, Chrome, WhatsApp Desktop) কার্সর রেখে `Ctrl+Alt+B` চাপবেন এবং বাংলায় কথা বলবেন।
+- প্রতিটি বাক্য বা কথা বলা শেষ হলে (ছোট বিরতির পর) স্বীকৃত বাংলা লেখা সরাসরি আপনার কার্সরের জায়গায় টাইপ হয়ে যাবে।
+- আংশিক (চলমান) লেখা নিচের ভাসমান বার-এ দেখা যায়; চূড়ান্ত লেখা ছাড়া আংশিক লেখা টাইপ করা হয় না, কারণ বাংলা যুক্তাক্ষর Backspace দিয়ে সংশোধন করলে ভেঙে যায়।
+- **সততা ও সীমাবদ্ধতা:** এখানে `sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09` ("small") মডেল ব্যবহার করা হয়েছে। তাই এর নির্ভুলতা **১০০% নয়**—বিশেষ করে শোরগোলযুক্ত পরিবেশ, অস্পষ্ট উচ্চারণ বা জটিল শব্দে ভুল হতে পারে। বাস্তব বাংলা বক্তৃতায় এটি পরীক্ষা করে দেখা জরুরি।
 
-</div>
+---
+
+## ২. GitHub রিপোজিটরি তৈরি ও ফাইল আপলোড করার ধাপ (নতুনদের জন্য)
+
+### পদ্ধতি ক: ব্রাউজার দিয়ে সরাসরি আপলোড (Web Upload)
+1. [github.com](https://github.com)-এ লগইন করে উপরের ডানদিকে `+` বোতামে ক্লিক করে **New repository** নির্বাচন করুন।
+2. Repository name দিন `bangla-voice-typing`, **Public** বা **Private** নির্বাচন করে **Create repository** চাপুন।
+3. প্রজেক্ট ফাইলগুলো (বিশেষ করে `.github/workflows/build-windows.yml` সহ) রিপোজিটরিতে আপলোড করুন। *(সতর্কতা: ওয়েবে ড্র্যাগ করলে কখনো কখনো `.github` ফোল্ডার বাদ পড়ে যায়; তাই `.github/workflows/build-windows.yml` না থাকলে "Add file -> Create new file" দিয়ে যোগ করে দিন।)*
+
+### পদ্ধতি খ: Git কমান্ড লাইন দিয়ে আপলোড
+```bash
+git init
+git add .
+git commit -m "Initial Bangla Voice Typing project"
+git branch -M main
+git remote add origin https://github.com/<YOUR_USERNAME>/bangla-voice-typing.git
+git push -u origin main
+```
+
+---
+
+## ৩. স্বয়ংক্রিয় বিল্ড দেখা এবং ইনস্টলার ডাউনলোড করা
+
+1. ফাইল আপলোডের পর আপনার GitHub রিপোজিটরির **Actions** ট্যাবে যান।
+2. **Build Windows App** ওয়ার্কফ্লোটি চলতে দেখবেন (প্রথমবার ৫–১০ মিনিট লাগতে পারে)।
+3. সবুজ টিক চিহ্ন এলে ওই বিল্ডের নামের ওপর ক্লিক করুন।
+4. নিচে **Artifacts** অংশে `BanglaVoiceTyping-Windows-x64` পাবেন—সেখানে ক্লিক করে ডাউনলোড ও আনজিপ করলে `BanglaVoiceTyping-Setup.exe` এবং পোর্টেবল ZIP পেয়ে যাবেন।
+5. `BanglaVoiceTyping-Setup.exe` ডাবল-ক্লিক করে ইনস্টল করুন (Administrator অনুমতির প্রয়োজন নেই)।
+
+---
+
+## ৪. বাংলা ফন্ট (Noto Sans Bengali) যুক্ত করা
+
+উইন্ডোজের সব পিসিতে বাংলা লেখা সুন্দরভাবে দেখাতে Google Fonts থেকে **Noto Sans Bengali** ডাউনলোড করে `NotoSansBengali-Regular.ttf` ফাইলটি `assets/fonts/` ফোল্ডারে রাখুন।
+- ফন্টের লাইসেন্স: **SIL Open Font License 1.1 (OFL-1.1)**।
+- ফন্টটি না রাখলেও অ্যাপটি উইন্ডোজের বিল্ট-ইন বাংলা ফন্ট (`Nirmala UI` / `Vrinda`) দিয়ে চলবে।
+
+---
+
+## ৫. লোকাল পিসিতে ডেভেলপমেন্টের জন্য চালানো
+
+Python 3.11 (64-bit) ইনস্টল থাকার পর PowerShell-এ চালান:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python scripts/download_model.py
+python scripts/generate_icons.py
+$env:PYTHONPATH = "src"
+python -m bangla_voice.cli_test "models\sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09\test_wavs\0.wav"
+python -m bangla_voice
+```
+
+সেটিংস এবং লগ ফাইল সংরক্ষিত হয় `%APPDATA%\BanglaVoiceTyping\` ফোল্ডারে (`config.json` ও `bangla_voice.log`)।
+
+---
+
+## ৬. ভবিষ্যতে অন্য মডেল ব্যবহার করার নিয়ম
+
+1. নতুন `sherpa-onnx` স্ট্রিমিং ট্রান্সডিউসার মডেল (`encoder.onnx`, `decoder.onnx`, `joiner.onnx`, `tokens.txt`) কোনো ফোল্ডারে রাখুন।
+2. ট্রে আইকনে ডান-ক্লিক করে **সেটিংস** খুলুন এবং **মডেল ফোল্ডার** পরিবর্তন করুন (অথবা `%APPDATA%\BanglaVoiceTyping\config.json` ফাইলে `model_dir`, `encoder_file`, `decoder_file`, `joiner_file`, `tokens_file` আপডেট করুন)। কোনো কোড বদলাতে হবে না।
+
+---
+
+## ৭. পরিচিত সমস্যা ও সমাধান (Known Issues)
+
+- **অ্যান্টিভাইরাস / Windows Defender সতর্কবার্তা:** PyInstaller দিয়ে তৈরি নতুন `.exe` ফাইলে ডিজিটাল সিগনেচার না থাকলে Windows SmartScreen বা অ্যান্টিভাইরাস False Positive দেখাতে পারে। সেক্ষেত্রে *More info -> Run anyway* ব্যবহার করুন অথবা নিজের পিসিতে সোর্স থেকে বিল্ড করুন।
+- **Administrator মোডের অ্যাপ:** কোনো প্রোগ্রাম (যেমন: Admin PowerShell, Task Manager, বা কিছু এডিটর) *Run as administrator* হিসেবে চললে সাধারণ অ্যাপ সেখানে টাইপ করতে পারে না। অ্যাপটি এমন ক্ষেত্রে একটি সতর্কবার্তা দেখাবে; প্রয়োজনে `BanglaVoiceTyping.exe`-তে ডান-ক্লিক করে **Run as administrator** দিন।
+- **গেমস ও Remote Desktop:** ফুল-স্ক্রিন ডাইরেক্টএক্স গেমস বা কিছু Remote Desktop (RDP/AnyDesk) সফটওয়্যার `SendInput` Unicode ইভেন্ট ব্লক করতে পারে। সেক্ষেত্রে সেটিংস থেকে **ক্লিপবোর্ড পেস্ট (Ctrl+V)** পদ্ধতি ব্যবহার করে দেখতে পারেন।
+
+---
+
+# Bangla Voice Typing (English Summary)
+
+An offline Bengali voice typing desktop app for Windows 10/11 (64-bit) powered by `sherpa-onnx` streaming Zipformer2 on CPU, `sounddevice`, and `PySide6`.
+
+- **Global hotkey:** `Ctrl+Alt+B` (configurable in Settings).
+- **Typing:** Uses Win32 `SendInput` (`KEYEVENTF_UNICODE`) without touching the clipboard, with a `Ctrl+V` clipboard fallback in Settings. Only endpoint-finalized phrases are typed so Bengali conjuncts (যুক্তাক্ষর) never break.
+- **Model:** Uses `sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09` (small model; accuracy is not 100% and should be tested on real Bengali speech).
+- **Font:** Bundle `NotoSansBengali-Regular.ttf` (SIL Open Font License 1.1) inside `assets/fonts/`.

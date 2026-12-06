@@ -1,0 +1,110 @@
+name: Build Windows App
+
+# Trigger automatically on pushes to main, version tags (v*), or manual click in GitHub Actions
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+# Needed so softprops/action-gh-release can attach the installer to a GitHub Release on v* tags
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      # 1. Check out the repository files
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      # 2. Set up Python 3.11 with pip dependency caching
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      # 3. Install pinned runtime dependencies and PyInstaller
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller==6.13.0
+
+      # 4. Cache the downloaded Bengali speech model across workflow runs
+      - name: Cache Bengali sherpa-onnx model
+        id: cache-model
+        uses: actions/cache@v6
+        with:
+          path: models/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09
+          key: sherpa-bn-vosk-2026-02-09
+
+      # 4b. Download and extract the model if it was not restored from cache (fail build on error)
+      - name: Download Bengali model
+        if: steps.cache-model.outputs.cache-hit != 'true'
+        run: |
+          python scripts/download_model.py
+
+      # 5. Generate Windows .ico and tray .png icon files
+      - name: Generate application icons
+        run: |
+          python scripts/generate_icons.py
+
+      # 6. Smoke test: load the bundled model and verify non-empty Bengali transcription on test WAV
+      - name: Run CLI transcription smoke test
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          $env:PYTHONPATH = "src"
+          $wav = "models/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09/test_wavs/0.wav"
+          $result = python -m bangla_voice.cli_test $wav
+          Write-Host "Smoke test transcription: $result"
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($result)) {
+            Write-Error "Smoke test failed: empty transcription or non-zero exit code."
+            exit 1
+          }
+
+      # 7. Package the application in PyInstaller ONEDIR mode (faster launch, fewer AV false positives)
+      - name: Build ONEDIR bundle with PyInstaller
+        run: |
+          pyinstaller --noconfirm --clean packaging/bangla_voice.spec
+
+      # 8. Create a portable ZIP archive of the dist/BanglaVoiceTyping folder
+      - name: Create portable ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "dist/BanglaVoiceTyping/*" -DestinationPath "dist/BanglaVoiceTyping-Portable-win64.zip" -Force
+
+      # 9. Install Inno Setup and compile the per-user Windows installer
+      - name: Install Inno Setup and compile installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            $iscc = "ISCC.exe"
+          }
+          & $iscc "installer\setup.iss"
+
+      # 10. Upload both the setup installer and portable ZIP as workflow artifacts
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: BanglaVoiceTyping-Windows-x64
+          path: |
+            installer/Output/BanglaVoiceTyping-Setup.exe
+            dist/BanglaVoiceTyping-Portable-win64.zip
+
+      # 11. On version tags (e.g., v1.0.0), create a GitHub Release with the installer attached
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            installer/Output/BanglaVoiceTyping-Setup.exe
+            dist/BanglaVoiceTyping-Portable-win64.zip
