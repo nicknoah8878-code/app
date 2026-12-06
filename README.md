@@ -6,11 +6,12 @@ Windows 10 ও Windows 11 (64-bit)-এর জন্য সম্পূর্ণ 
 
 ---
 
-## ১. অ্যাপটি কী করে এবং এর সীমাবদ্ধতা (সততা ও বাস্তবতা)
+## ১. মূল সুবিধাসমূহ ও সীমাবদ্ধতা (সততা ও বাস্তবতা)
 
-- আপনি যেকোনো উইন্ডোজ অ্যাপে (যেমন: Notepad, MS Word, Chrome, WhatsApp Desktop) কার্সর রেখে `Ctrl+Alt+B` চাপবেন এবং বাংলায় কথা বলবেন।
-- প্রতিটি বাক্য বা কথা বলা শেষ হলে (ছোট বিরতির পর) স্বীকৃত বাংলা লেখা সরাসরি আপনার কার্সরের জায়গায় টাইপ হয়ে যাবে।
-- আংশিক (চলমান) লেখা নিচের ভাসমান বার-এ দেখা যায়; চূড়ান্ত লেখা ছাড়া আংশিক লেখা টাইপ করা হয় না, কারণ বাংলা যুক্তাক্ষর Backspace দিয়ে সংশোধন করলে ভেঙে যায়।
+- **অ্যাপ চালুর সাথে সাথেই ভাসমান উইন্ডো (Floating Bar):** অ্যাপ চালু করলেই পর্দার নিচে একটি সুন্দর ছোট ভাসমান উইন্ডো আসবে। এটি মাউস দিয়ে টেনে পর্দার যেকোনো জায়গায় সরাতে পারবেন এবং অ্যাপ আপনার নির্বাচিত অবস্থান মনে রাখবে।
+- **সরাসরি অন/অফ এবং মোড পরিবর্তন:** ভাসমান উইন্ডো থেকেই **শুরু / থামুন** বোতামে ক্লিক করে অথবা `Ctrl+Alt+B` চেপে ভয়েস টাইপিং অন/অফ করতে পারবেন—কোনো ফোকাস হারাবে না।
+- **কথা বলার সাথে সাথেই টাইপ (Live Word Typing):** কথা বলার সময় সম্পন্ন হওয়া শব্দগুলো সাথে সাথেই আপনার কার্সরের জায়গায় উঠতে থাকে (কোনো Backspace ব্যবহার না করেই, যাতে বাংলা যুক্তাক্ষর ভেঙে না যায়)।
+- **ইউনিকোড ও বিজয় কনভার্টার (Unicode + Bijoy SutonnyMJ):** ভাসমান বার বা সেটিংস থেকে এক ক্লিকেই **ইউনিকোড** (Notepad, Word, Chrome, WhatsApp) অথবা **বিজয় ক্লাসিক / SutonnyMJ** (Photoshop, Illustrator, পুরোনো Word ফরম্যাট) মোডে স্বয়ংক্রিয়ভাবে রূপান্তর করে টাইপ করতে পারবেন।
 - **সততা ও সীমাবদ্ধতা:** এখানে `sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09` ("small") মডেল ব্যবহার করা হয়েছে। তাই এর নির্ভুলতা **১০০% নয়**—বিশেষ করে শোরগোলযুক্ত পরিবেশ, অস্পষ্ট উচ্চারণ বা জটিল শব্দে ভুল হতে পারে। বাস্তব বাংলা বক্তৃতায় এটি পরীক্ষা করে দেখা জরুরি।
 
 ---
@@ -79,7 +80,7 @@ python -m bangla_voice
 
 ## ৭. ভবিষ্যতে অন্য মডেল ব্যবহার করার নিয়ম
 
-1. **অ্যাপের ভেতর থেকে:** ট্রে আইকনে ডান-ক্লিক করে **সেটিংস** খুলুন, নতুন মডেলের `.tar.bz2` লিংক **মডেল ডাউনলোড URL** ঘরে দিন এবং **মডেল ডাউনলোড করুন** বোতামে চাপুন।
+1. **অ্যাপের ভেতর থেকে:** ট্রে আইকন বা ভাসমান বারের `⚙` বোতামে ক্লিক করে **সেটিংস** খুলুন, নতুন মডেলের `.tar.bz2` লিংক **মডেল ডাউনলোড URL** ঘরে দিন এবং **মডেল ডাউনলোড করুন** বোতামে চাপুন।
 2. **ম্যানুয়ালি:** নতুন `sherpa-onnx` স্ট্রিমিং ট্রান্সডিউসার মডেল (`encoder.onnx`, `decoder.onnx`, `joiner.onnx`, `tokens.txt`) কোনো ফোল্ডারে রেখে সেটিংস থেকে **মডেল ফোল্ডার** দেখিয়ে দিন (অথবা `%APPDATA%\BanglaVoiceTyping\config.json` ফাইলে `model_dir`, `model_download_url`, `encoder_file`, `decoder_file`, `joiner_file`, `tokens_file` আপডেট করুন)। কোনো কোড বদলাতে হবে না।
 
 ---
@@ -88,6 +89,7 @@ python -m bangla_voice
 
 - **অ্যান্টিভাইরাস / Windows Defender সতর্কবার্তা:** PyInstaller দিয়ে তৈরি নতুন `.exe` ফাইলে ডিজিটাল সিগনেচার না থাকলে Windows SmartScreen বা অ্যান্টিভাইরাস False Positive দেখাতে পারে। সেক্ষেত্রে *More info -> Run anyway* ব্যবহার করুন অথবা নিজের পিসিতে সোর্স থেকে বিল্ড করুন।
 - **Administrator মোডের অ্যাপ:** কোনো প্রোগ্রাম (যেমন: Admin PowerShell, Task Manager, বা কিছু এডিটর) *Run as administrator* হিসেবে চললে সাধারণ অ্যাপ সেখানে টাইপ করতে পারে না। অ্যাপটি এমন ক্ষেত্রে একটি সতর্কবার্তা দেখাবে; প্রয়োজনে `BanglaVoiceTyping.exe`-তে ডান-ক্লিক করে **Run as administrator** দিন।
+- **বিজয় (SutonnyMJ) মোড ব্যবহারের নিয়ম:** Photoshop, Illustrator বা Word-এ বিজয় মোডে টাইপ করার আগে ওই অ্যাপের ফন্ট **SutonnyMJ** নির্বাচন করে নিন।
 - **গেমস ও Remote Desktop:** ফুল-স্ক্রিন ডাইরেক্টএক্স গেমস বা কিছু Remote Desktop (RDP/AnyDesk) সফটওয়্যার `SendInput` Unicode ইভেন্ট ব্লক করতে পারে। সেক্ষেত্রে সেটিংস থেকে **ক্লিপবোর্ড পেস্ট (Ctrl+V)** পদ্ধতি ব্যবহার করে দেখতে পারেন।
 
 ---
@@ -96,8 +98,8 @@ python -m bangla_voice
 
 An offline Bengali voice typing desktop app for Windows 10/11 (64-bit) powered by `sherpa-onnx` streaming Zipformer2 on CPU, `sounddevice`, and `PySide6`.
 
-- **Offline guarantee:** The installer bundles the Bengali model so the app works offline out of the box. A built-in stdlib (`urllib`) downloader (`model_manager.py`) runs **only** if the model is missing/incomplete or when you click **Download Model** in Settings (saving into `%APPDATA%\BanglaVoiceTyping\models\`). Turn off your internet / enable Airplane Mode after setup to verify zero runtime network calls.
-- **Global hotkey:** `Ctrl+Alt+B` (configurable in Settings).
-- **Typing:** Uses Win32 `SendInput` (`KEYEVENTF_UNICODE`) without touching the clipboard, with a `Ctrl+V` clipboard fallback in Settings. Only endpoint-finalized phrases are typed so Bengali conjuncts (যুক্তাক্ষর) never break.
+- **Always-ready draggable control bar:** Appears on launch, can be dragged anywhere on any monitor (position saved), includes Start/Stop toggle, live audio meter, 1-click **Unicode ↔ Bijoy (SutonnyMJ)** switch, Settings, and Hide-to-tray without stealing focus (`WS_EX_NOACTIVATE`).
+- **Live word-by-word typing:** Completed words type forward while speaking (zero Backspace, preserving Bengali conjuncts).
+- **Automatic Unicode → Bijoy converter:** Converts Bengali Unicode to legacy `SutonnyMJ` ANSI encoding on the fly when Bijoy mode is active.
+- **Offline guarantee:** The installer bundles the Bengali model so the app works offline out of the box. A built-in stdlib (`urllib`) downloader (`model_manager.py`) runs **only** if the model is missing/incomplete or when you click **Download Model** in Settings. Turn off your internet / enable Airplane Mode after setup to verify zero runtime network calls.
 - **Model:** Uses `sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09` (small model; accuracy is not 100% and should be tested on real Bengali speech).
-- **Font:** Bundle `NotoSansBengali-Regular.ttf` (SIL Open Font License 1.1) inside `assets/fonts/`.

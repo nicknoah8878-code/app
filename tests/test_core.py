@@ -13,7 +13,9 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from bangla_voice.bijoy import apply_output_encoding, convert_unicode_to_bijoy  # noqa: E402
 from bangla_voice.config import AppConfig, DEFAULT_MODEL_URL, ENDPOINT_PRESETS, load_config, save_config  # noqa: E402
+from bangla_voice.live_commit import LiveCommitTracker  # noqa: E402
 from bangla_voice.strings_bn import STRINGS, tr  # noqa: E402
 
 
@@ -24,6 +26,8 @@ class CoreTests(unittest.TestCase):
             "src/bangla_voice/__init__.py",
             "src/bangla_voice/__main__.py",
             "src/bangla_voice/app.py",
+            "src/bangla_voice/bijoy.py",
+            "src/bangla_voice/live_commit.py",
             "src/bangla_voice/recognizer.py",
             "src/bangla_voice/audio.py",
             "src/bangla_voice/typer.py",
@@ -58,6 +62,7 @@ class CoreTests(unittest.TestCase):
 
     def test_endpoint_presets_and_threads(self) -> None:
         cfg = AppConfig()
+        self.assertIn("realtime", ENDPOINT_PRESETS)
         cfg.apply_endpoint_preset("fast")
         self.assertEqual(
             (cfg.rule1_min_trailing_silence, cfg.rule2_min_trailing_silence, cfg.rule3_min_utterance_length),
@@ -67,6 +72,28 @@ class CoreTests(unittest.TestCase):
         self.assertLessEqual(cfg.effective_num_threads(), 4)
         self.assertEqual(cfg.model_download_url, DEFAULT_MODEL_URL)
 
+    def test_bijoy_conversion(self) -> None:
+        self.assertEqual(apply_output_encoding("আমি বাংলায়।", "unicode"), "আমি বাংলায়।")
+        converted = apply_output_encoding("আমি।", "bijoy")
+        self.assertIn("Avwg", converted)
+        self.assertIn("|", converted)
+        self.assertEqual(convert_unicode_to_bijoy("কর্ম"), "Kg\u00a9")
+        self.assertEqual(convert_unicode_to_bijoy(""), "")
+
+    def test_live_commit_tracker_zero_backspace(self) -> None:
+        tracker = LiveCommitTracker(enabled=True, stability_hits=2)
+        self.assertEqual(tracker.step("আমি"), "")
+        self.assertEqual(tracker.step("আমি বাং"), "")
+        self.assertEqual(tracker.step("আমি বাংলায়"), "আমি")
+        self.assertEqual(tracker.step("আমি বাংলায় গা"), "")
+        self.assertEqual(tracker.step("আমি বাংলায় গান"), "বাংলায়")
+        self.assertEqual(tracker.flush_remainder("আমি বাংলায় গান গাই"), "গান গাই")
+
+        disabled = LiveCommitTracker(enabled=False, stability_hits=2)
+        self.assertEqual(disabled.step("আমি বাংলায়"), "")
+        self.assertEqual(disabled.step("আমি বাংলায় গান"), "")
+        self.assertEqual(disabled.flush_remainder("আমি বাংলায় গান"), "আমি বাংলায় গান")
+
     def test_config_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             old_appdata = os.environ.get("APPDATA")
@@ -75,14 +102,22 @@ class CoreTests(unittest.TestCase):
                 cfg = AppConfig(
                     hotkey="Ctrl+Shift+V",
                     typing_method="clipboard",
+                    output_encoding="bijoy",
+                    live_word_typing=False,
                     trailing_space=False,
+                    overlay_x=180,
+                    overlay_y=420,
                     model_download_url="https://example.com/custom-model.tar.bz2",
                 )
                 save_config(cfg)
                 loaded = load_config()
                 self.assertEqual(loaded.hotkey, "Ctrl+Shift+V")
                 self.assertEqual(loaded.typing_method, "clipboard")
+                self.assertEqual(loaded.output_encoding, "bijoy")
+                self.assertFalse(loaded.live_word_typing)
                 self.assertFalse(loaded.trailing_space)
+                self.assertEqual(loaded.overlay_x, 180)
+                self.assertEqual(loaded.overlay_y, 420)
                 self.assertEqual(loaded.model_download_url, "https://example.com/custom-model.tar.bz2")
             finally:
                 if old_appdata is None:

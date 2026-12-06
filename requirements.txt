@@ -3,3 +3,4 @@ sherpa-onnx==1.13.8
 PySide6==6.8.3
 sounddevice==0.5.3
 numpy==2.2.6
+bijoy2unicode==0.1.1

@@ -5,18 +5,30 @@ from __future__ import annotations
 STRINGS: dict[str, dict[str, str]] = {
     "bn": {
         "app_title": "বাংলা ভয়েস টাইপিং",
-        "tray_idle": "বাংলা ভয়েস টাইপিং — নিষ্ক্রিয় ({hotkey})",
+        "tray_idle": "বাংলা ভয়েস টাইপিং — প্রস্তুত ({hotkey})",
         "tray_listening": "বাংলা ভয়েস টাইপিং — শুনছে... ({hotkey})",
         "menu_start": "শুরু করুন ({hotkey})",
         "menu_stop": "থামুন ({hotkey})",
+        "menu_show_bar": "ভাসমান বার দেখান",
+        "menu_hide_bar": "ভাসমান বার লুকান",
+        "menu_encoding_unicode": "মোড: ইউনিকোড",
+        "menu_encoding_bijoy": "মোড: বিজয় (SutonnyMJ)",
         "menu_settings": "সেটিংস",
         "menu_about": "সম্পর্কে",
         "menu_quit": "বন্ধ করুন",
+        "overlay_idle": "প্রস্তুত — শুরু করতে ক্লিক করুন বা {hotkey} চাপুন",
         "overlay_listening": "শুনছে... বাংলায় বলুন",
         "overlay_loading": "মডেল লোড হচ্ছে...",
+        "overlay_btn_start": "শুরু",
+        "overlay_btn_stop": "থামুন",
+        "overlay_tip_settings": "সেটিংস",
+        "overlay_tip_hide": "ট্রে-তে লুকান",
+        "overlay_tip_encoding": "ইউনিকোড ↔ বিজয় পরিবর্তন করুন",
+        "mode_unicode": "ইউনিকোড",
+        "mode_bijoy": "বিজয়",
         "notify_started": "ভয়েস টাইপিং চালু হয়েছে। বাংলায় কথা বলুন।",
         "notify_stopped": "ভয়েস টাইপিং বন্ধ হয়েছে।",
-        "notify_already_running": "অ্যাপটি ইতিমধ্যে সিস্টেম ট্রে-তে চালু আছে।",
+        "notify_already_running": "অ্যাপটি ইতিমধ্যে চালু আছে।",
         "err_model_missing_title": "বাংলা স্পিচ মডেল পাওয়া যায়নি",
         "err_model_missing_body": (
             "বাংলা স্পিচ মডেল ফাইল পাওয়া যায়নি:\n{path}\n\n"
@@ -63,10 +75,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "mic_test_ok": "মাইক্রোফোন কাজ করছে (শব্দের মাত্রা: {level}%)",
         "mic_test_quiet": "মাইক্রোফোন চালু আছে, কিন্তু কোনো শব্দ পাওয়া যায়নি।",
         "mic_test_fail": "মাইক্রোফোন পরীক্ষা ব্যর্থ হয়েছে: {detail}",
+        "lbl_output_encoding": "আউটপুট ফরম্যাট (কিবোর্ড):",
+        "enc_unicode": "ইউনিকোড (Notepad, Word, Chrome, WhatsApp)",
+        "enc_bijoy": "বিজয় ক্লাসিক / ANSI (SutonnyMJ — Photoshop, Word)",
         "lbl_typing_method": "টাইপিং পদ্ধতি:",
-        "method_unicode": "সরাসরি ইউনিকোড (SendInput — ক্লিপবোর্ড নিরাপদ)",
+        "method_unicode": "সরাসরি ইউনিকোড/ANSI (SendInput — ক্লিপবোর্ড নিরাপদ)",
         "method_clipboard": "ক্লিপবোর্ড পেস্ট (Ctrl+V — বিকল্প পদ্ধতি)",
-        "chk_trailing_space": "প্রতিটি বাক্যের পর একটি স্পেস যোগ করুন",
+        "chk_live_word_typing": "কথা বলার সাথে সাথে শব্দ টাইপ করুন (Live word typing)",
+        "chk_trailing_space": "প্রতিটি বাক্য বা শব্দের পর একটি স্পেস যোগ করুন",
         "chk_start_windows": "উইন্ডোজ চালুর সাথে সাথে স্বয়ংক্রিয়ভাবে চালু করুন",
         "lbl_model_dir": "মডেল ফোল্ডার:",
         "lbl_model_url": "মডেল ডাউনলোড URL:",
@@ -74,8 +90,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_browse": "ব্রাউজ...",
         "lbl_threads": "CPU থ্রেড সংখ্যা:",
         "lbl_endpoint": "বাক্য শেষ শনাক্তকরণ (Endpoint):",
-        "ep_fast": "দ্রুত (ছোট বিরতিতেই টাইপ হবে)",
-        "ep_normal": "স্বাভাবিক (সুপারিশকৃত)",
+        "ep_realtime": "তৎক্ষণাৎ (কথা বলার সাথে সাথে)",
+        "ep_fast": "দ্রুত (সুপারিশকৃত)",
+        "ep_normal": "স্বাভাবিক (মাঝারি বিরতি)",
         "ep_patient": "ধীর (লম্বা বিরতি)",
         "btn_save": "সংরক্ষণ করুন",
         "btn_cancel": "বাতিল",
@@ -83,25 +100,38 @@ STRINGS: dict[str, dict[str, str]] = {
         "about_body": (
             "বাংলা ভয়েস টাইপিং (সংস্করণ {version})\n\n"
             "উইন্ডোজ ১০ ও ১১-এর জন্য সম্পূর্ণ অফলাইন বাংলা ভয়েস টাইপিং অ্যাপ।\n"
+            "সুবিধা: ইউনিকোড এবং বিজয় (SutonnyMJ) অটো-কনভার্টার সহ।\n"
             "ইঞ্জিন: sherpa-onnx (CPU Zipformer2 স্ট্রিমিং)\n"
             "ফন্ট: Noto Sans Bengali (SIL OFL 1.1)\n\n"
-            "টিপস: সরাসরি টাইপ করতে আপনার পছন্দের অ্যাপে কার্সর রেখে {hotkey} চাপুন।"
+            "টিপস: ভাসমান বারটি টেনে পর্দার যেকোনো জায়গায় সরাতে পারবেন। {hotkey} চেপে বা বার-এর 'শুরু' বোতামে ক্লিক করে শুরু করুন।"
         ),
     },
     "en": {
         "app_title": "Bangla Voice Typing",
-        "tray_idle": "Bangla Voice Typing — Idle ({hotkey})",
+        "tray_idle": "Bangla Voice Typing — Ready ({hotkey})",
         "tray_listening": "Bangla Voice Typing — Listening... ({hotkey})",
         "menu_start": "Start Listening ({hotkey})",
         "menu_stop": "Stop Listening ({hotkey})",
+        "menu_show_bar": "Show Floating Bar",
+        "menu_hide_bar": "Hide Floating Bar",
+        "menu_encoding_unicode": "Output: Unicode",
+        "menu_encoding_bijoy": "Output: Bijoy (SutonnyMJ)",
         "menu_settings": "Settings",
         "menu_about": "About",
         "menu_quit": "Quit",
+        "overlay_idle": "Ready — Click Start or press {hotkey}",
         "overlay_listening": "Listening... Speak in Bengali",
         "overlay_loading": "Loading speech model...",
+        "overlay_btn_start": "Start",
+        "overlay_btn_stop": "Stop",
+        "overlay_tip_settings": "Settings",
+        "overlay_tip_hide": "Hide to tray",
+        "overlay_tip_encoding": "Toggle Unicode ↔ Bijoy (SutonnyMJ)",
+        "mode_unicode": "Unicode",
+        "mode_bijoy": "Bijoy",
         "notify_started": "Voice typing started. Speak in Bengali.",
         "notify_stopped": "Voice typing stopped.",
-        "notify_already_running": "App is already running in the system tray.",
+        "notify_already_running": "App is already running.",
         "err_model_missing_title": "Speech Model Missing",
         "err_model_missing_body": (
             "Bengali speech model files were not found at:\n{path}\n\n"
@@ -148,10 +178,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "mic_test_ok": "Microphone works (peak level: {level}%)",
         "mic_test_quiet": "Microphone opened, but no sound was detected.",
         "mic_test_fail": "Microphone test failed: {detail}",
+        "lbl_output_encoding": "Output Format:",
+        "enc_unicode": "Unicode (Notepad, Word, Chrome, WhatsApp)",
+        "enc_bijoy": "Bijoy Classic / ANSI (SutonnyMJ)",
         "lbl_typing_method": "Typing Method:",
-        "method_unicode": "Direct Unicode (SendInput — preserves clipboard)",
+        "method_unicode": "Direct SendInput (preserves clipboard)",
         "method_clipboard": "Clipboard Paste (Ctrl+V fallback)",
-        "chk_trailing_space": "Add trailing space after each finalized phrase",
+        "chk_live_word_typing": "Type completed words live while speaking",
+        "chk_trailing_space": "Add trailing space after each phrase/word",
         "chk_start_windows": "Start automatically with Windows",
         "lbl_model_dir": "Model Folder:",
         "lbl_model_url": "Model Download URL:",
@@ -159,8 +193,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_browse": "Browse...",
         "lbl_threads": "CPU Threads:",
         "lbl_endpoint": "Endpoint Sensitivity:",
-        "ep_fast": "Fast (short pauses finalize quickly)",
-        "ep_normal": "Normal (recommended)",
+        "ep_realtime": "Instant (as you speak)",
+        "ep_fast": "Fast (recommended)",
+        "ep_normal": "Normal (moderate pauses)",
         "ep_patient": "Patient (longer pauses)",
         "btn_save": "Save",
         "btn_cancel": "Cancel",
@@ -168,9 +203,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "about_body": (
             "Bangla Voice Typing (v{version})\n\n"
             "100% offline Bengali voice typing for Windows 10 & 11.\n"
+            "Includes automatic Unicode-to-Bijoy (SutonnyMJ) conversion.\n"
             "Engine: sherpa-onnx (CPU Zipformer2 streaming)\n"
             "Font: Noto Sans Bengali (SIL OFL 1.1)\n\n"
-            "Tip: Place your cursor in any app and press {hotkey} to start."
+            "Tip: Drag the floating bar anywhere on screen. Click Start or press {hotkey}."
         ),
     },
 }

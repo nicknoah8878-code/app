@@ -21,9 +21,10 @@ DEFAULT_MODEL_URL = (
 
 # Endpoint presets: (rule1_min_trailing_silence, rule2_min_trailing_silence, rule3_min_utterance_length)
 ENDPOINT_PRESETS: dict[str, tuple[float, float, float]] = {
-    "fast": (1.6, 0.8, 15.0),
-    "normal": (2.4, 1.2, 20.0),
-    "patient": (3.2, 1.8, 30.0),
+    "realtime": (0.9, 0.5, 10.0),
+    "fast": (1.4, 0.7, 15.0),
+    "normal": (2.2, 1.0, 20.0),
+    "patient": (3.2, 1.6, 30.0),
 }
 
 
@@ -101,8 +102,14 @@ class AppConfig:
     mic_device_index: Optional[int] = None
     mic_device_name: str = ""
     typing_method: str = "unicode"  # "unicode" or "clipboard"
+    output_encoding: str = "unicode"  # "unicode" or "bijoy"
+    live_word_typing: bool = True  # Type stable completed words live while speaking
     trailing_space: bool = True
     start_with_windows: bool = False
+
+    # Floating bar position (None = centered near bottom)
+    overlay_x: Optional[int] = None
+    overlay_y: Optional[int] = None
 
     # Model configuration (swappable without code changes)
     model_dir: str = f"models/{DEFAULT_MODEL_FOLDER}"
@@ -115,10 +122,10 @@ class AppConfig:
 
     # Inference & endpoint detection
     num_threads: int = 0  # 0 means auto -> min(4, CPU cores)
-    endpoint_sensitivity: str = "normal"  # "fast", "normal", "patient", or "custom"
-    rule1_min_trailing_silence: float = 2.4
-    rule2_min_trailing_silence: float = 1.2
-    rule3_min_utterance_length: float = 20.0
+    endpoint_sensitivity: str = "fast"  # "realtime", "fast", "normal", "patient"
+    rule1_min_trailing_silence: float = 1.4
+    rule2_min_trailing_silence: float = 0.7
+    rule3_min_utterance_length: float = 15.0
 
     def effective_num_threads(self) -> int:
         if self.num_threads <= 0:
@@ -145,7 +152,6 @@ class AppConfig:
         candidate = Path(self.model_dir)
         if candidate.is_absolute():
             return candidate
-        # Prefer a complete model folder if found across resource roots (bundled first, then AppData)
         for root in get_resource_roots():
             mdir = root / candidate
             if all((mdir / name).is_file() for name in self.required_model_filenames()):
@@ -174,6 +180,8 @@ def load_config() -> AppConfig:
             cfg.num_threads = default_num_threads()
         if not cfg.model_download_url:
             cfg.model_download_url = DEFAULT_MODEL_URL
+        if cfg.output_encoding not in ("unicode", "bijoy"):
+            cfg.output_encoding = "unicode"
         return cfg
     except Exception as exc:
         logging.getLogger(__name__).warning("Failed to load config.json (%s); using defaults.", exc)

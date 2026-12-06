@@ -1,4 +1,4 @@
-"""Types finalized Bengali text into the focused Windows application.
+"""Types finalized Bengali text (Unicode or Bijoy ANSI) into the focused Windows app.
 
 Primary mode: Win32 SendInput with KEYEVENTF_UNICODE sending UTF-16 code units
 without modifying the clipboard.
@@ -18,6 +18,8 @@ from typing import Optional
 
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
+
+from bangla_voice.bijoy import apply_output_encoding
 
 logger = logging.getLogger(__name__)
 
@@ -218,10 +220,18 @@ class TextTyper(QObject):
         self._restore_timer.setSingleShot(True)
         self._restore_timer.timeout.connect(self._restore_clipboard)
 
-    def type_text(self, text: str, method: str = "unicode", trailing_space: bool = True) -> None:
+    def type_text(
+        self,
+        text: str,
+        method: str = "unicode",
+        trailing_space: bool = True,
+        output_encoding: str = "unicode",
+    ) -> None:
         if not text:
             return
-        payload = f"{text} " if trailing_space else text
+
+        converted = apply_output_encoding(text, output_encoding=output_encoding)
+        payload = f"{converted} " if trailing_space else converted
 
         if is_foreground_window_elevated():
             self._emit_admin_warning_once()

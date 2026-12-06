@@ -1,4 +1,4 @@
-"""Main Qt application: single-instance, tray icon, font loading, and worker coordination."""
+"""Main Qt application: single-instance, always-on floating bar, tray icon, and worker."""
 
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ def _make_tray_icon(listening: bool) -> QIcon:
 
 
 class BanglaVoiceApp(QObject):
-    """Coordinates system tray, hotkey, audio/ASR worker, overlay, and typing."""
+    """Coordinates floating control bar, system tray, hotkey, audio/ASR worker, and typing."""
 
     def __init__(self, app: QApplication, cfg: AppConfig) -> None:
         super().__init__()
@@ -94,16 +94,22 @@ class BanglaVoiceApp(QObject):
         self._tray = QSystemTrayIcon(self._icon_idle, self)
         self._menu = QMenu()
         self._act_toggle = QAction(self)
+        self._act_show_bar = QAction(self)
+        self._act_encoding = QAction(self)
         self._act_settings = QAction(self)
         self._act_about = QAction(self)
         self._act_quit = QAction(self)
 
         self._act_toggle.triggered.connect(self.toggle_listening)
+        self._act_show_bar.triggered.connect(self.toggle_floating_bar)
+        self._act_encoding.triggered.connect(self.toggle_output_encoding)
         self._act_settings.triggered.connect(self.open_settings)
         self._act_about.triggered.connect(self.show_about)
         self._act_quit.triggered.connect(self.quit_app)
 
         self._menu.addAction(self._act_toggle)
+        self._menu.addAction(self._act_show_bar)
+        self._menu.addAction(self._act_encoding)
         self._menu.addSeparator()
         self._menu.addAction(self._act_settings)
         self._menu.addAction(self._act_about)
@@ -113,7 +119,19 @@ class BanglaVoiceApp(QObject):
         self._tray.setContextMenu(self._menu)
         self._tray.activated.connect(self._on_tray_activated)
 
-        self._overlay = FloatingOverlay(language=self._cfg.language)
+        self._overlay = FloatingOverlay(
+            language=self._cfg.language,
+            hotkey=self._cfg.hotkey,
+            output_encoding=self._cfg.output_encoding,
+            saved_x=self._cfg.overlay_x,
+            saved_y=self._cfg.overlay_y,
+        )
+        self._overlay.toggle_clicked.connect(self.toggle_listening)
+        self._overlay.encoding_toggled.connect(self.toggle_output_encoding)
+        self._overlay.settings_clicked.connect(self.open_settings)
+        self._overlay.hide_clicked.connect(self.hide_floating_bar)
+        self._overlay.position_changed.connect(self._on_overlay_moved)
+
         self._typer = TextTyper(self)
         self._typer.admin_required.connect(self._on_admin_required)
         self._typer.typing_failed.connect(self._on_typing_failed)
@@ -123,6 +141,8 @@ class BanglaVoiceApp(QObject):
 
         self._refresh_ui_texts()
         self._tray.show()
+        # Show the draggable control bar immediately when app launches
+        self._overlay.show()
 
         ok, err = self._hotkey.register(self._cfg.hotkey)
         if not ok:
@@ -132,7 +152,6 @@ class BanglaVoiceApp(QObject):
             )
             logger.warning("Initial hotkey registration failed: %s", err)
 
-        # Offer built-in download only if model files are missing on startup
         if self._cfg.missing_model_files():
             QTimer.singleShot(250, self._offer_model_download)
 
@@ -159,18 +178,53 @@ class BanglaVoiceApp(QObject):
         lang = self._cfg.language
         hk = self._cfg.hotkey
         self._act_toggle.setText(tr(lang, "menu_stop" if self._listening else "menu_start", hotkey=hk))
+        self._act_show_bar.setText(
+            tr(lang, "menu_hide_bar" if self._overlay.isVisible() else "menu_show_bar")
+        )
+        self._act_encoding.setText(
+            tr(lang, "menu_encoding_bijoy" if self._cfg.output_encoding == "bijoy" else "menu_encoding_unicode")
+        )
         self._act_settings.setText(tr(lang, "menu_settings"))
         self._act_about.setText(tr(lang, "menu_about"))
         self._act_quit.setText(tr(lang, "menu_quit"))
         self._tray.setIcon(self._icon_listening if self._listening else self._icon_idle)
         self._tray.setToolTip(tr(lang, "tray_listening" if self._listening else "tray_idle", hotkey=hk))
-        self._overlay.set_language(lang)
+        self._overlay.set_config_state(lang, hk, self._cfg.output_encoding)
+
+    def _on_overlay_moved(self, x: int, y: int) -> None:
+        self._cfg.overlay_x = x
+        self._cfg.overlay_y = y
+        save_config(self._cfg)
+
+    def show_floating_bar(self) -> None:
+        self._overlay.show()
+        self._refresh_ui_texts()
+
+    def hide_floating_bar(self) -> None:
+        self._overlay.hide()
+        self._refresh_ui_texts()
+
+    def toggle_floating_bar(self) -> None:
+        if self._overlay.isVisible():
+            self._overlay.hide()
+        else:
+            self._overlay.show()
+        self._refresh_ui_texts()
+
+    def toggle_output_encoding(self) -> None:
+        self._cfg.output_encoding = "bijoy" if self._cfg.output_encoding == "unicode" else "unicode"
+        save_config(self._cfg)
+        self._refresh_ui_texts()
 
     def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
-        if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
-            self.open_settings()
+        if reason in (
+            QSystemTrayIcon.ActivationReason.Trigger,
+            QSystemTrayIcon.ActivationReason.DoubleClick,
+        ):
+            self.show_floating_bar()
 
     def notify_already_running(self) -> None:
+        self.show_floating_bar()
         self._tray.showMessage(
             tr(self._cfg.language, "app_title"),
             tr(self._cfg.language, "notify_already_running"),
@@ -211,9 +265,9 @@ class BanglaVoiceApp(QObject):
 
         self._worker = worker
         self._listening = True
-        self._refresh_ui_texts()
         self._overlay.set_loading()
         self._overlay.show()
+        self._refresh_ui_texts()
         worker.start()
 
     def stop_listening(self) -> None:
@@ -222,7 +276,7 @@ class BanglaVoiceApp(QObject):
         self._listening = False
         if self._worker is not None:
             self._worker.request_stop()
-        self._overlay.hide()
+        self._overlay.set_idle()
         self._refresh_ui_texts()
 
     def _on_model_loaded(self) -> None:
@@ -237,6 +291,7 @@ class BanglaVoiceApp(QObject):
             text,
             method=self._cfg.typing_method,
             trailing_space=self._cfg.trailing_space,
+            output_encoding=self._cfg.output_encoding,
         )
 
     def _on_worker_error(self, code: str, detail: str) -> None:
@@ -260,7 +315,7 @@ class BanglaVoiceApp(QObject):
 
     def _on_worker_finished(self) -> None:
         self._listening = False
-        self._overlay.hide()
+        self._overlay.set_idle()
         self._refresh_ui_texts()
         if self._worker is not None:
             self._worker.deleteLater()
@@ -322,6 +377,7 @@ class BanglaVoiceApp(QObject):
         if self._worker is not None:
             self._worker.wait(2000)
         self._hotkey.cleanup()
+        self._overlay.close()
         self._tray.hide()
         self._app.quit()
 
@@ -340,6 +396,7 @@ def _install_global_exception_hook(controller: BanglaVoiceApp) -> None:
 def main() -> int:
     setup_logging()
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
     app.setQuitOnLastWindowClosed(False)
     _load_bundled_bengali_font(app)
 

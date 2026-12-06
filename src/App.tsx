@@ -114,7 +114,7 @@ git push -u origin main`;
                 বাংলা ভয়েস টাইপিং (Bangla Voice Typing)
               </h1>
               <p className="mt-1 text-sm text-slate-600">
-                Windows 10/11 (64-bit) অফলাইন বাংলা ভয়েস টাইপিং প্রজেক্ট — সব ফাইল GitHub Actions বিল্ডের জন্য প্রস্তুত।
+                Windows 10/11 (64-bit) অফলাইন বাংলা ভয়েস টাইপিং — ড্র্যাগযোগ্য ফ্লোটিং বার, লাইভ ওয়ার্ড টাইপিং ও Unicode → Bijoy (SutonnyMJ) কনভার্টারসহ GitHub Actions বিল্ডের জন্য প্রস্তুত।
               </p>
             </div>
           </div>

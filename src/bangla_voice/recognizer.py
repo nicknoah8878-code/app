@@ -14,6 +14,7 @@ from PySide6.QtCore import QThread, Signal
 
 from bangla_voice.audio import AudioCapture, AudioChunk, TARGET_SAMPLE_RATE, resample_to_16k
 from bangla_voice.config import AppConfig
+from bangla_voice.live_commit import LiveCommitTracker, post_process_final_text
 
 logger = logging.getLogger(__name__)
 
@@ -41,15 +42,6 @@ def create_online_recognizer(cfg: AppConfig) -> sherpa_onnx.OnlineRecognizer:
         rule2_min_trailing_silence=float(cfg.rule2_min_trailing_silence),
         rule3_min_utterance_length=float(cfg.rule3_min_utterance_length),
     )
-
-
-def post_process_final_text(text: str) -> str:
-    """Normalize finalized phrase text.
-
-    Extension point: a future voice_commands module (e.g. spoken 'দাঁড়ি', 'কমা',
-    'নতুন লাইন') can transform `text` here before it is typed.
-    """
-    return text.strip()
 
 
 class RecognizerWorker(QThread):
@@ -120,6 +112,7 @@ class RecognizerWorker(QThread):
 
         last_partial = ""
         last_health_check = time.monotonic()
+        committer = LiveCommitTracker(enabled=self._cfg.live_word_typing, stability_hits=2)
 
         try:
             while not self._stop_event.is_set():
@@ -152,20 +145,24 @@ class RecognizerWorker(QThread):
                     last_partial = current_text
                     self.partial_text.emit(current_text)
 
+                live_chunk = committer.step(current_text)
+                if live_chunk:
+                    self.final_text.emit(live_chunk)
+
                 if self._recognizer.is_endpoint(stream):
-                    finalized = post_process_final_text(current_text)
+                    finalized = committer.flush_remainder(current_text)
                     if finalized:
                         self.final_text.emit(finalized)
                     self._recognizer.reset(stream)
                     last_partial = ""
                     self.partial_text.emit("")
 
-            tail_silence = np.zeros(int(TARGET_SAMPLE_RATE * 0.4), dtype=np.float32)
+            tail_silence = np.zeros(int(TARGET_SAMPLE_RATE * 0.35), dtype=np.float32)
             stream.accept_waveform(TARGET_SAMPLE_RATE, tail_silence)
             stream.input_finished()
             while self._recognizer.is_ready(stream):
                 self._recognizer.decode_stream(stream)
-            remaining = post_process_final_text(self._recognizer.get_result(stream))
+            remaining = committer.flush_remainder(self._recognizer.get_result(stream))
             if remaining:
                 self.final_text.emit(remaining)
 

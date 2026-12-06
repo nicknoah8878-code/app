@@ -29,6 +29,15 @@ try:
 except Exception:
     pass
 
+# Collect bijoy2unicode package for Unicode -> Bijoy (SutonnyMJ) conversion
+try:
+    b_datas, b_binaries, b_hidden = collect_all("bijoy2unicode")
+    datas += b_datas
+    binaries += b_binaries
+    hiddenimports += b_hidden
+except Exception:
+    pass
+
 # Bundle downloaded Bengali model folder, icons, and fonts
 model_src = REPO_ROOT / "models" / "sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09"
 if model_src.is_dir():
