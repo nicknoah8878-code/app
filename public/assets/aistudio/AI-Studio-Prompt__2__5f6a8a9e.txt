@@ -1,0 +1,161 @@
+You are a senior Python and Windows desktop developer. Build a complete, GitHub-ready project called "bangla-voice-typing": an OFFLINE Bengali (Bangla) voice typing application for Windows 10 and Windows 11 (64-bit), built on sherpa-onnx.
+
+I am a beginner. I will copy your files into a GitHub repository by hand, so be precise, complete and explicit. Do not leave placeholders such as "...rest of code here". Do not invent APIs: if you are not sure a function or parameter exists, say so and use the safest documented alternative.
+
+
+=====================================================================
+1. GOAL
+=====================================================================
+The user places the cursor in ANY Windows application (Word, Notepad, Chrome, WhatsApp Desktop, etc.), presses a global hotkey, speaks Bengali, and the recognized Bengali text is typed at the cursor, live, while speaking. Everything runs locally on the CPU. An internet connection is needed at most once, only to download the speech model if it is not already installed; after that, no internet connection is needed. No GPU is required. It must work on ordinary Windows 10 / 11 PCs, including low-end ones (4 GB RAM).
+
+
+=====================================================================
+2. SPEECH RECOGNITION ENGINE (sherpa-onnx)
+=====================================================================
+- Use the Python package `sherpa-onnx` with its streaming (online) transducer recognizer: sherpa_onnx.OnlineRecognizer.from_transducer(...).
+- Model: sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09 (Bengali, Zipformer2 streaming transducer, derived from alphacep/vosk-model-small-streaming-bn).
+- Download URL:
+  https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09.tar.bz2
+- The archive contains: encoder.onnx, decoder.onnx, joiner.onnx, tokens.txt and a test_wavs folder. The model type is zipformer2.
+- Audio: 16 kHz, mono, float32 samples from the microphone (use the `sounddevice` library, blocksize about 100 ms). Resample if the device does not support 16 kHz.
+- Enable endpoint detection so that each finished sentence/phrase becomes a FINAL result. Make the endpoint rules configurable in the settings file.
+- Use num_threads = min(4, CPU cores), provider = "cpu", decoding_method = "greedy_search".
+- Do NOT commit model files to Git (they are large). The model is downloaded in the GitHub Actions build and bundled into the installer. For local development provide `scripts/download_model.py` which downloads and extracts the archive into `models/`.
+- INTERNET IS ALLOWED ONLY FOR DOWNLOADING THE MODEL. The user accepts that an internet connection may be needed once, at the beginning, to get the model. Therefore add a built-in model downloader (`model_manager.py`):
+  * If the model folder is missing or incomplete when the app starts (or when the user presses "Download model" in Settings), show a simple Bengali dialog with a progress bar and download the archive from the URL above, then extract it to %APPDATA%\BanglaVoiceTyping\models\.
+  * Use only the Python standard library (urllib) for this. Support resume or at least retry (3 attempts), verify that encoder.onnx, decoder.onnx, joiner.onnx and tokens.txt exist after extraction, and show a clear Bengali error message if there is no internet.
+  * The model download URL must be a setting in config.json, so a different or better model can be installed later.
+  * The installer still bundles the model by default (so a normal install works offline at once). The downloader is the fallback and the way to change or update the model.
+  * After the model is present, the app must run fully offline and must make NO network calls at all (no update checks, no telemetry, no analytics). The downloader code must run only when the model is missing or the user explicitly asks for it.
+- The model folder name and file names must be configurable (config file), so a better model can be swapped in later without changing code.
+- Be honest in the README: this is a "small" model, accuracy is NOT 100%, and it must be tested with real Bengali speech.
+
+
+=====================================================================
+3. APPLICATION BEHAVIOUR AND FEATURES
+=====================================================================
+Language: Python 3.11. UI: PySide6 (Qt). Platform: Windows only.
+
+3.1 Global hotkey
+- Default toggle hotkey: Ctrl+Alt+B (press once to start listening, press again to stop). The hotkey must be changeable in Settings.
+- Register it system-wide using the Win32 RegisterHotKey API through ctypes (preferred) or the `keyboard` library. It must work while another app has focus.
+
+3.2 Typing text into any app
+- Primary method: Win32 SendInput with KEYEVENTF_UNICODE, sending each UTF-16 code unit of the Bengali text, so the clipboard is NOT touched.
+- Fallback method (selectable in Settings): put the text on the clipboard, send Ctrl+V, then restore the previous clipboard content.
+- IMPORTANT: Only type FINAL (endpoint-confirmed) text. Never type partial results, and never use backspace to correct text, because Bengali conjuncts (যুক্তাক্ষর) break when single code points are deleted. Show partial (live) text only in the floating bar.
+- Add a trailing space after each final phrase (configurable).
+- If the target window is running as Administrator, normal apps cannot type into it: detect this where possible and show a clear message telling the user to run the app as administrator.
+
+3.3 User interface
+- System tray icon with a menu: Start/Stop, Settings, About, Quit. Icon is grey when idle and red when listening.
+- A small, frameless, always-on-top, semi-transparent floating bar near the bottom of the screen that appears only while listening. It shows a microphone icon, an animated level meter, and the live partial text in Bengali. It must NOT steal keyboard focus from the application the user is typing into (use Qt.WindowDoesNotAcceptFocus / WS_EX_NOACTIVATE / Qt.Tool flags).
+- Settings window: microphone selection (with a Test button), hotkey, typing method (Unicode / clipboard), trailing space on/off, start with Windows on/off, model folder, number of threads, endpoint sensitivity.
+- Bengali user interface text by default, with an English option. Use the Noto Sans Bengali font; bundle the font file under `assets/fonts/` and load it with QFontDatabase so Bengali renders correctly on every PC. Mention the font license in the README.
+- Single-instance only (a second launch should just focus the tray app).
+- Settings saved as JSON in %APPDATA%\BanglaVoiceTyping\config.json. Logs written to a rotating log file in the same folder.
+
+3.4 Architecture and robustness
+- Audio callback -> thread-safe queue -> recognizer worker thread -> Qt signals to the UI thread. Never run recognition on the UI thread and never block the audio callback.
+- Handle: no microphone found, microphone unplugged while listening, missing model files (offer to download the model with the built-in downloader, with a helpful Bengali message), out-of-memory, and any exception (show a tray notification and log it; never crash silently).
+- Provide a command-line test mode: `python -m bangla_voice.cli_test path/to/file.wav` that transcribes a wav file with the same model (used for smoke tests in CI).
+
+
+=====================================================================
+4. GITHUB-READY REPOSITORY STRUCTURE
+=====================================================================
+Produce EVERY file below with its full content, each one under a heading that shows its exact path:
+
+bangla-voice-typing/
+|-- .github/
+|   `-- workflows/
+|       `-- build-windows.yml        <-- GitHub Actions workflow (see section 5)
+|-- src/
+|   `-- bangla_voice/
+|       |-- __init__.py
+|       |-- __main__.py              (entry point: python -m bangla_voice)
+|       |-- app.py                   (Qt application, tray, single instance)
+|       |-- recognizer.py            (sherpa-onnx streaming worker)
+|       |-- audio.py                 (microphone capture)
+|       |-- typer.py                 (SendInput Unicode typing + clipboard fallback)
+|       |-- hotkey.py                (global hotkey)
+|       |-- config.py                (load/save settings)
+|       |-- ui_overlay.py            (floating bar)
+|       |-- ui_settings.py           (settings window)
+|       |-- strings_bn.py            (Bengali / English UI strings)
+|       `-- cli_test.py              (wav transcription test)
+|-- assets/
+|   |-- icons/                       (tray icons; generate simple .ico/.png via code or provide SVG instructions)
+|   `-- fonts/                       (NotoSansBengali, added by the user - explain in README)
+|-- installer/
+|   `-- setup.iss                    (Inno Setup script)
+|-- scripts/
+|   `-- download_model.py            (downloads + extracts the model into models/)
+|-- packaging/
+|   `-- bangla_voice.spec            (PyInstaller spec file)
+|-- requirements.txt                 (pinned versions)
+|-- .gitignore                       (ignore models/, build/, dist/, __pycache__, .venv, *.exe)
+|-- LICENSE                          (MIT)
+`-- README.md                        (Bengali first, English second)
+
+The README must include, in simple Bengali for a beginner:
+- what the app does and its honest limitations;
+- how to create a GitHub repository and upload these files, step by step (web upload and the git command line);
+- how to see the build running (Actions tab) and how to download the finished installer;
+- how to run locally for development;
+- how to change the model;
+- known problems: antivirus false positives for PyInstaller programs, apps running as administrator, games, remote desktop.
+
+
+=====================================================================
+5. GITHUB ACTIONS WORKFLOW (AUTOMATIC BUILD ON PUSH)
+=====================================================================
+Create the workflow file at EXACTLY this path in the repository root:
+
+    .github/workflows/build-windows.yml
+
+(The folder names `.github` and `workflows` must be exactly like this, lowercase, with the dot at the start of `.github`. A workflow file anywhere else will NOT run.)
+
+Requirements for the workflow:
+- Name: "Build Windows App".
+- Triggers: `push` to the `main` branch, `workflow_dispatch` (manual run button), and pushed tags matching `v*`.
+- Job runs on `windows-latest`.
+- `permissions: contents: write` (needed to publish releases).
+- Steps, in order:
+  1. actions/checkout
+  2. actions/setup-python with Python 3.11 and pip caching
+  3. pip install -r requirements.txt and pip install pyinstaller
+  4. python scripts/download_model.py (downloads and extracts the Bengali model into models/; fail the build with a clear message if the download fails; cache the model with actions/cache to speed up later runs)
+  5. Smoke test: run the cli_test module on models/<model-folder>/test_wavs/0.wav and make sure it loads the model and prints non-empty text. Fail the build otherwise.
+  6. Build with PyInstaller using packaging/bangla_voice.spec in ONEDIR mode (not onefile: faster start-up and fewer antivirus false positives). Make sure the sherpa_onnx native DLLs, the model folder, the icons and the Bengali font are collected and bundled (use collect_all / collect_dynamic_libs for sherpa_onnx and sounddevice/PortAudio).
+  7. Install Inno Setup (choco install innosetup -y) and compile installer/setup.iss to produce `BanglaVoiceTyping-Setup.exe`.
+  8. actions/upload-artifact: upload the installer and also a portable ZIP of the dist folder.
+  9. On tags starting with `v`, publish a GitHub Release and attach the installer, using softprops/action-gh-release.
+- Use current, maintained major versions of all actions and tell me which versions you used.
+- Add comments inside the YAML explaining each step in simple English.
+
+Installer (installer/setup.iss):
+- Per-user install under {localappdata}\Programs\BanglaVoiceTyping so no administrator rights are needed (PrivilegesRequired=lowest).
+- Optional checkboxes: desktop shortcut, "Start with Windows".
+- Bengali and English installer languages if available.
+- Includes the model folder, so the installed app works fully offline from the first launch.
+- Proper uninstaller.
+
+
+=====================================================================
+6. QUALITY RULES
+=====================================================================
+- Windows 10 (build 19041+) and Windows 11, 64-bit, no GPU, no admin rights for normal use, no internet use at runtime except the optional model download described in section 2 (make sure the app makes NO other network calls, and say in the README how the user can verify this by turning the internet off and testing).
+- Clean, commented, type-hinted code. Small modules, no circular imports.
+- Pin dependency versions in requirements.txt and tell me which versions you chose.
+- Do not claim anything is tested unless you actually tested it. At the end, list clearly: (a) what is finished, (b) what I must test myself on a real Windows PC (Notepad, Word, Chrome, an admin-mode app), (c) known risks and limitations.
+- Keep the code easy to extend later: a "voice commands" module (for spoken "দাঁড়ি", "কমা", "নতুন লাইন") should be easy to add, but do NOT implement it now.
+
+
+=====================================================================
+7. OUTPUT FORMAT
+=====================================================================
+1. First, a short plan (what you will build and in which order).
+2. Then every file, one by one, each starting with a heading line like `### FILE: src/bangla_voice/app.py` followed by one code block with the COMPLETE content.
+3. Finally, a numbered checklist in simple Bengali telling me exactly what to do after copying the files: create the GitHub repository, upload, open the Actions tab, wait for the build, download the installer, install, and test.
+If the answer is too long for one response, continue in the next message starting from the next unfinished file, and tell me which files remain.

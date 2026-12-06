@@ -6,7 +6,7 @@ import logging
 import sys
 from typing import Optional
 
-from PySide6.QtCore import QObject, Qt
+from PySide6.QtCore import QObject, QTimer, Qt
 from PySide6.QtGui import QAction, QColor, QFont, QFontDatabase, QIcon, QPainter, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
@@ -22,6 +22,7 @@ from bangla_voice.config import (
     setup_logging,
 )
 from bangla_voice.hotkey import GlobalHotkey
+from bangla_voice.model_manager import prompt_and_download_model
 from bangla_voice.recognizer import RecognizerWorker
 from bangla_voice.strings_bn import tr
 from bangla_voice.typer import TextTyper
@@ -131,12 +132,19 @@ class BanglaVoiceApp(QObject):
             )
             logger.warning("Initial hotkey registration failed: %s", err)
 
-        missing = self._cfg.missing_model_files()
-        if missing:
-            self._notify_error(
-                tr(self._cfg.language, "err_model_missing_title"),
-                tr(self._cfg.language, "err_model_missing_body", path=str(self._cfg.resolved_model_dir())),
-            )
+        # Offer built-in download only if model files are missing on startup
+        if self._cfg.missing_model_files():
+            QTimer.singleShot(250, self._offer_model_download)
+
+    def _offer_model_download(self) -> bool:
+        downloaded_dir = prompt_and_download_model(self._cfg)
+        if downloaded_dir:
+            self._cfg.model_dir = downloaded_dir
+            save_config(self._cfg)
+            self._cached_recognizer = None
+            self._cached_model_signature = None
+            return True
+        return False
 
     def _model_signature(self) -> tuple[str, int, float, float, float]:
         return (
@@ -183,14 +191,9 @@ class BanglaVoiceApp(QObject):
         if self._listening:
             return
 
-        missing = self._cfg.missing_model_files()
-        if missing:
-            QMessageBox.warning(
-                None,
-                tr(self._cfg.language, "err_model_missing_title"),
-                tr(self._cfg.language, "err_model_missing_body", path=str(self._cfg.resolved_model_dir())),
-            )
-            return
+        if self._cfg.missing_model_files():
+            if not self._offer_model_download() or self._cfg.missing_model_files():
+                return
 
         device_idx = resolve_device_index(self._cfg.mic_device_index, self._cfg.mic_device_name)
         worker = RecognizerWorker(self._cfg, device_index=device_idx)
@@ -240,8 +243,9 @@ class BanglaVoiceApp(QObject):
         lang = self._cfg.language
         title = tr(lang, "app_title")
         if code == "MODEL_MISSING":
-            title = tr(lang, "err_model_missing_title")
-            msg = tr(lang, "err_model_missing_body", path=detail)
+            self.stop_listening()
+            self._offer_model_download()
+            return
         elif code == "NO_MICROPHONE":
             title = tr(lang, "err_no_mic_title")
             msg = tr(lang, "err_no_mic_body")

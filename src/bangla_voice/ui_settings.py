@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from bangla_voice.audio import list_input_devices, test_microphone
 from bangla_voice.config import AppConfig
+from bangla_voice.model_manager import ModelDownloadDialog
 from bangla_voice.strings_bn import tr
 
 HOTKEY_KEYS = [
@@ -42,7 +43,7 @@ class SettingsDialog(QDialog):
         self._lang = cfg.language
 
         self.setWindowTitle(tr(self._lang, "settings_title"))
-        self.setMinimumWidth(520)
+        self.setMinimumWidth(560)
 
         root = QVBoxLayout(self)
         form = QFormLayout()
@@ -123,6 +124,14 @@ class SettingsDialog(QDialog):
         model_row.addWidget(self.btn_browse_model)
         form.addRow(tr(self._lang, "lbl_model_dir"), model_row)
 
+        url_row = QHBoxLayout()
+        self.edit_model_url = QLineEdit(self._cfg.model_download_url, self)
+        self.btn_download_model = QPushButton(tr(self._lang, "btn_download_model"), self)
+        self.btn_download_model.clicked.connect(self._on_download_model)
+        url_row.addWidget(self.edit_model_url, stretch=1)
+        url_row.addWidget(self.btn_download_model)
+        form.addRow(tr(self._lang, "lbl_model_url"), url_row)
+
         self.spin_threads = QSpinBox(self)
         self.spin_threads.setRange(1, 16)
         self.spin_threads.setValue(self._cfg.effective_num_threads())
@@ -176,6 +185,15 @@ class SettingsDialog(QDialog):
         if chosen:
             self.edit_model_dir.setText(chosen)
 
+    def _on_download_model(self) -> None:
+        temp_cfg = copy.deepcopy(self._cfg)
+        url = self.edit_model_url.text().strip()
+        if url:
+            temp_cfg.model_download_url = url
+        dlg = ModelDownloadDialog(temp_cfg, parent=self)
+        if dlg.exec() == QDialog.DialogCode.Accepted and dlg.downloaded_model_dir:
+            self.edit_model_dir.setText(dlg.downloaded_model_dir)
+
     def _build_hotkey_string(self) -> str:
         mods: list[str] = []
         if self.chk_ctrl.isChecked():
@@ -201,6 +219,7 @@ class SettingsDialog(QDialog):
         self._cfg.trailing_space = self.chk_trailing_space.isChecked()
         self._cfg.start_with_windows = self.chk_start_windows.isChecked()
         self._cfg.model_dir = self.edit_model_dir.text().strip() or self._cfg.model_dir
+        self._cfg.model_download_url = self.edit_model_url.text().strip() or self._cfg.model_download_url
         self._cfg.num_threads = int(self.spin_threads.value())
         self._cfg.apply_endpoint_preset(str(self.combo_endpoint.currentData()))
         self.accept()

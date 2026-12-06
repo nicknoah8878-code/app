@@ -14,6 +14,10 @@ from typing import Any, Optional
 from bangla_voice import __app_name__
 
 DEFAULT_MODEL_FOLDER = "sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09"
+DEFAULT_MODEL_URL = (
+    "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
+    f"asr-models/{DEFAULT_MODEL_FOLDER}.tar.bz2"
+)
 
 # Endpoint presets: (rule1_min_trailing_silence, rule2_min_trailing_silence, rule3_min_utterance_length)
 ENDPOINT_PRESETS: dict[str, tuple[float, float, float]] = {
@@ -28,6 +32,13 @@ def get_app_data_dir() -> Path:
     appdata = os.environ.get("APPDATA")
     base = Path(appdata) if appdata else Path.home()
     target = base / __app_name__
+    target.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def get_appdata_models_dir() -> Path:
+    """Return %APPDATA%\\BanglaVoiceTyping\\models and ensure it exists."""
+    target = get_app_data_dir() / "models"
     target.mkdir(parents=True, exist_ok=True)
     return target
 
@@ -54,6 +65,8 @@ def get_resource_roots() -> list[Path]:
     else:
         roots.append(Path(__file__).resolve().parents[2])
         roots.append(Path.cwd())
+    roots.append(get_app_data_dir())
+
     unique: list[Path] = []
     for root in roots:
         if root not in unique:
@@ -62,7 +75,7 @@ def get_resource_roots() -> list[Path]:
 
 
 def resolve_resource_path(relative_or_abs: str) -> Path:
-    """Resolve a path relative to executable, PyInstaller bundle, or repo root."""
+    """Resolve a path relative to executable, PyInstaller bundle, repo root, or AppData."""
     candidate = Path(relative_or_abs)
     if candidate.is_absolute():
         return candidate
@@ -93,6 +106,7 @@ class AppConfig:
 
     # Model configuration (swappable without code changes)
     model_dir: str = f"models/{DEFAULT_MODEL_FOLDER}"
+    model_download_url: str = DEFAULT_MODEL_URL
     encoder_file: str = "encoder.onnx"
     decoder_file: str = "decoder.onnx"
     joiner_file: str = "joiner.onnx"
@@ -119,18 +133,29 @@ class AppConfig:
             self.rule2_min_trailing_silence = r2
             self.rule3_min_utterance_length = r3
 
+    def required_model_filenames(self) -> tuple[str, str, str, str]:
+        return (
+            self.encoder_file,
+            self.decoder_file,
+            self.joiner_file,
+            self.tokens_file,
+        )
+
     def resolved_model_dir(self) -> Path:
+        candidate = Path(self.model_dir)
+        if candidate.is_absolute():
+            return candidate
+        # Prefer a complete model folder if found across resource roots (bundled first, then AppData)
+        for root in get_resource_roots():
+            mdir = root / candidate
+            if all((mdir / name).is_file() for name in self.required_model_filenames()):
+                return mdir
         return resolve_resource_path(self.model_dir)
 
     def missing_model_files(self) -> list[str]:
         """Return list of missing required model file paths."""
         mdir = self.resolved_model_dir()
-        required = [
-            mdir / self.encoder_file,
-            mdir / self.decoder_file,
-            mdir / self.joiner_file,
-            mdir / self.tokens_file,
-        ]
+        required = [mdir / name for name in self.required_model_filenames()]
         return [str(p) for p in required if not p.is_file()]
 
 
@@ -147,6 +172,8 @@ def load_config() -> AppConfig:
         cfg = AppConfig(**filtered)
         if cfg.num_threads <= 0:
             cfg.num_threads = default_num_threads()
+        if not cfg.model_download_url:
+            cfg.model_download_url = DEFAULT_MODEL_URL
         return cfg
     except Exception as exc:
         logging.getLogger(__name__).warning("Failed to load config.json (%s); using defaults.", exc)

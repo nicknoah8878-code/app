@@ -13,7 +13,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from bangla_voice.config import AppConfig, ENDPOINT_PRESETS, load_config, save_config  # noqa: E402
+from bangla_voice.config import AppConfig, DEFAULT_MODEL_URL, ENDPOINT_PRESETS, load_config, save_config  # noqa: E402
 from bangla_voice.strings_bn import STRINGS, tr  # noqa: E402
 
 
@@ -29,6 +29,7 @@ class CoreTests(unittest.TestCase):
             "src/bangla_voice/typer.py",
             "src/bangla_voice/hotkey.py",
             "src/bangla_voice/config.py",
+            "src/bangla_voice/model_manager.py",
             "src/bangla_voice/ui_overlay.py",
             "src/bangla_voice/ui_settings.py",
             "src/bangla_voice/strings_bn.py",
@@ -64,18 +65,25 @@ class CoreTests(unittest.TestCase):
         )
         self.assertGreaterEqual(cfg.effective_num_threads(), 1)
         self.assertLessEqual(cfg.effective_num_threads(), 4)
+        self.assertEqual(cfg.model_download_url, DEFAULT_MODEL_URL)
 
     def test_config_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             old_appdata = os.environ.get("APPDATA")
             os.environ["APPDATA"] = tmp
             try:
-                cfg = AppConfig(hotkey="Ctrl+Shift+V", typing_method="clipboard", trailing_space=False)
+                cfg = AppConfig(
+                    hotkey="Ctrl+Shift+V",
+                    typing_method="clipboard",
+                    trailing_space=False,
+                    model_download_url="https://example.com/custom-model.tar.bz2",
+                )
                 save_config(cfg)
                 loaded = load_config()
                 self.assertEqual(loaded.hotkey, "Ctrl+Shift+V")
                 self.assertEqual(loaded.typing_method, "clipboard")
                 self.assertFalse(loaded.trailing_space)
+                self.assertEqual(loaded.model_download_url, "https://example.com/custom-model.tar.bz2")
             finally:
                 if old_appdata is None:
                     os.environ.pop("APPDATA", None)

@@ -17,12 +17,28 @@ STRINGS: dict[str, dict[str, str]] = {
         "notify_started": "ভয়েস টাইপিং চালু হয়েছে। বাংলায় কথা বলুন।",
         "notify_stopped": "ভয়েস টাইপিং বন্ধ হয়েছে।",
         "notify_already_running": "অ্যাপটি ইতিমধ্যে সিস্টেম ট্রে-তে চালু আছে।",
-        "err_model_missing_title": "মডেল ফাইল পাওয়া যায়নি",
+        "err_model_missing_title": "বাংলা স্পিচ মডেল পাওয়া যায়নি",
         "err_model_missing_body": (
-            "বাংলা স্পিচ মডেল পাওয়া যায়নি:\n{path}\n\n"
-            "লোকাল ডেভেলপমেন্টের জন্য 'python scripts/download_model.py' চালান "
-            "অথবা সেটিংস থেকে সঠিক মডেল ফোল্ডার নির্বাচন করুন।"
+            "বাংলা স্পিচ মডেল ফাইল পাওয়া যায়নি:\n{path}\n\n"
+            "আপনি কি এখন ইন্টারনেট থেকে মডেলটি ডাউনলোড করতে চান? "
+            "(একবার ডাউনলোড হয়ে গেলে অ্যাপটি সম্পূর্ণ অফলাইনে চলবে।)"
         ),
+        "btn_download_now": "এখনই ডাউনলোড করুন",
+        "btn_later": "পরে",
+        "dlg_dl_title": "বাংলা মডেল ডাউনলোড",
+        "dlg_dl_preparing": "ডাউনলোড শুরু হচ্ছে...",
+        "dlg_dl_downloading": "মডেল ডাউনলোড হচ্ছে... {downloaded:.1f} MB / {total:.1f} MB",
+        "dlg_dl_downloading_unknown": "মডেল ডাউনলোড হচ্ছে... {downloaded:.1f} MB",
+        "dlg_dl_retrying": "সংযোগ বিচ্ছিন্ন হয়েছে, আবার চেষ্টা করা হচ্ছে ({attempt}/3)...",
+        "dlg_dl_extracting": "ফাইল আনজিপ করা হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...",
+        "dlg_dl_verifying": "মডেল ফাইল যাচাই করা হচ্ছে...",
+        "dlg_dl_success": "বাংলা মডেল সফলভাবে ইনস্টল হয়েছে! এখন সম্পূর্ণ অফলাইনে ব্যবহার করতে পারবেন।",
+        "dlg_dl_no_internet": (
+            "ইন্টারনেট সংযোগ পাওয়া যায়নি বা সার্ভারের সাথে যোগাযোগ করা যায়নি।\n\n"
+            "অনুগ্রহ করে ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।\nবিস্তারিত: {detail}"
+        ),
+        "dlg_dl_failed": "মডেল ডাউনলোড বা আনজিপ করতে সমস্যা হয়েছে:\n{detail}",
+        "dlg_dl_cancelled": "ডাউনলোড বাতিল করা হয়েছে।",
         "err_no_mic_title": "মাইক্রোফোন পাওয়া যায়নি",
         "err_no_mic_body": "কোনো কার্যকর মাইক্রোফোন শনাক্ত করা যায়নি। অনুগ্রহ করে মাইক্রোফোন সংযুক্ত করে আবার চেষ্টা করুন।",
         "err_mic_disconnected": "মাইক্রোফোন সংযোগ বিচ্ছিন্ন হয়েছে। শোনা বন্ধ করা হলো।",
@@ -53,6 +69,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "chk_trailing_space": "প্রতিটি বাক্যের পর একটি স্পেস যোগ করুন",
         "chk_start_windows": "উইন্ডোজ চালুর সাথে সাথে স্বয়ংক্রিয়ভাবে চালু করুন",
         "lbl_model_dir": "মডেল ফোল্ডার:",
+        "lbl_model_url": "মডেল ডাউনলোড URL:",
+        "btn_download_model": "মডেল ডাউনলোড করুন",
         "btn_browse": "ব্রাউজ...",
         "lbl_threads": "CPU থ্রেড সংখ্যা:",
         "lbl_endpoint": "বাক্য শেষ শনাক্তকরণ (Endpoint):",
@@ -84,12 +102,28 @@ STRINGS: dict[str, dict[str, str]] = {
         "notify_started": "Voice typing started. Speak in Bengali.",
         "notify_stopped": "Voice typing stopped.",
         "notify_already_running": "App is already running in the system tray.",
-        "err_model_missing_title": "Model Files Missing",
+        "err_model_missing_title": "Speech Model Missing",
         "err_model_missing_body": (
             "Bengali speech model files were not found at:\n{path}\n\n"
-            "Run 'python scripts/download_model.py' for local development "
-            "or select a valid model folder in Settings."
+            "Would you like to download the model now? "
+            "(Once downloaded, the app works 100% offline.)"
         ),
+        "btn_download_now": "Download Now",
+        "btn_later": "Later",
+        "dlg_dl_title": "Download Bengali Model",
+        "dlg_dl_preparing": "Starting download...",
+        "dlg_dl_downloading": "Downloading model... {downloaded:.1f} MB / {total:.1f} MB",
+        "dlg_dl_downloading_unknown": "Downloading model... {downloaded:.1f} MB",
+        "dlg_dl_retrying": "Connection interrupted, retrying ({attempt}/3)...",
+        "dlg_dl_extracting": "Extracting archive, please wait...",
+        "dlg_dl_verifying": "Verifying model files...",
+        "dlg_dl_success": "Model downloaded and verified! The app now works completely offline.",
+        "dlg_dl_no_internet": (
+            "No internet connection or unable to reach the download server.\n\n"
+            "Please check your connection and try again.\nDetails: {detail}"
+        ),
+        "dlg_dl_failed": "Failed to download or extract model:\n{detail}",
+        "dlg_dl_cancelled": "Download cancelled.",
         "err_no_mic_title": "No Microphone Found",
         "err_no_mic_body": "No working input microphone was detected. Please connect a microphone and try again.",
         "err_mic_disconnected": "Microphone was disconnected. Listening stopped.",
@@ -120,6 +154,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "chk_trailing_space": "Add trailing space after each finalized phrase",
         "chk_start_windows": "Start automatically with Windows",
         "lbl_model_dir": "Model Folder:",
+        "lbl_model_url": "Model Download URL:",
+        "btn_download_model": "Download Model",
         "btn_browse": "Browse...",
         "lbl_threads": "CPU Threads:",
         "lbl_endpoint": "Endpoint Sensitivity:",
