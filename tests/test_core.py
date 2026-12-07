@@ -13,7 +13,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from bangla_voice.bijoy import apply_output_encoding, convert_unicode_to_bijoy  # noqa: E402
+from bangla_voice.bijoy import apply_output_encoding, build_sutonny_rtf, convert_unicode_to_bijoy  # noqa: E402
 from bangla_voice.config import AppConfig, DEFAULT_MODEL_URL, ENDPOINT_PRESETS, load_config, save_config  # noqa: E402
 from bangla_voice.live_commit import LiveCommitTracker  # noqa: E402
 from bangla_voice.strings_bn import STRINGS, tr  # noqa: E402
@@ -87,13 +87,22 @@ class CoreTests(unittest.TestCase):
         self.assertLessEqual(cfg.effective_num_threads(), 4)
         self.assertEqual(cfg.model_download_url, DEFAULT_MODEL_URL)
 
-    def test_bijoy_conversion(self) -> None:
+    def test_bijoy_conversion_and_rtf(self) -> None:
         self.assertEqual(apply_output_encoding("আমি বাংলায়।", "unicode"), "আমি বাংলায়।")
         converted = apply_output_encoding("আমি।", "bijoy")
         self.assertIn("Avwg", converted)
         self.assertIn("|", converted)
         self.assertEqual(convert_unicode_to_bijoy("কর্ম"), "Kg\u00a9")
+        # Both precomposed (U+09DF) and decomposed (য + ়) should convert cleanly to 'q' (য়)
+        self.assertEqual(convert_unicode_to_bijoy("বাংল\u09be\u09af\u09bc"), "evsjvq")
+        self.assertEqual(convert_unicode_to_bijoy("বাংল\u09be\u09df"), "evsjvq")
+        self.assertEqual(convert_unicode_to_bijoy("\u09dc\u09dd"), "op")
         self.assertEqual(convert_unicode_to_bijoy(""), "")
+
+        rtf = build_sutonny_rtf("Avwg \u2020Kv_vq|").decode("ascii")
+        self.assertIn(r"\ansicpg1252", rtf)
+        self.assertIn(r"\fcharset0 SutonnyMJ;", rtf)
+        self.assertIn(r"Avwg \'86Kv_vq|", rtf)
 
     def test_live_commit_tracker_zero_backspace(self) -> None:
         tracker = LiveCommitTracker(enabled=True, stability_hits=2)
