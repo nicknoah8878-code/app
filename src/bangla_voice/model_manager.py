@@ -79,7 +79,7 @@ class CatalogEntry:
     description_bn: str
     engine: str  # "sherpa" | "whisper" | "vad"
     url: str
-    archive: str  # "tar.bz2" | "zip" | "file"
+    archive: str  # "tar.bz2" | "zip" | "file" | "hf_files"
     folder_name: str
     required_files: list[str] = field(default_factory=list)
     approx_size_mb: float = 0.0
@@ -89,6 +89,7 @@ class CatalogEntry:
     description_en: str = ""
     required_any_of: list[list[str]] = field(default_factory=list)
     requires_ram_gb: int = 0
+    languages: list[str] = field(default_factory=list)
 
     def display_name(self, lang: str) -> str:
         if lang == "en" and self.name_en:
@@ -109,7 +110,7 @@ class CatalogEntry:
         if engine not in ("sherpa", "whisper", "vad"):
             raise ValueError(f"Catalog entry '{req_id}' has unsupported engine '{engine}'")
         archive = str(raw.get("archive", "")).strip()
-        if archive not in ("tar.bz2", "zip", "file"):
+        if archive not in ("tar.bz2", "zip", "file", "hf_files"):
             raise ValueError(f"Catalog entry '{req_id}' has unsupported archive '{archive}'")
         folder_name = str(raw.get("folder_name", "")).strip() or req_id
         if Path(folder_name).is_absolute() or ".." in Path(folder_name).parts:
@@ -131,6 +132,7 @@ class CatalogEntry:
             requires_ram_gb=int(raw.get("requires_ram_gb", 0)),
             sha256=str(raw.get("sha256", "")).strip().lower(),
             license_note=str(raw.get("license_note", "")),
+            languages=[str(x) for x in raw.get("languages", [])],
         )
 
 
@@ -164,13 +166,20 @@ def ensure_appdata_catalog(
         try:
             bundled_raw = json.loads(src.read_text(encoding="utf-8"))
             target_raw = json.loads(target.read_text(encoding="utf-8"))
+            bundled_models = [
+                item for item in bundled_raw.get("models", []) if isinstance(item, dict) and item.get("id")
+            ]
             bundled_urls = {
-                str(item.get("id", "")): str(item.get("url", "")).strip()
-                for item in bundled_raw.get("models", [])
-                if isinstance(item, dict) and item.get("id")
+                str(item["id"]): str(item.get("url", "")).strip() for item in bundled_models
             }
+            target_models = target_raw.get("models", [])
+            if not isinstance(target_models, list):
+                target_models = []
+                target_raw["models"] = target_models
+            existing_ids = {str(item.get("id", "")) for item in target_models if isinstance(item, dict)}
+
             changed = False
-            for item in target_raw.get("models", []):
+            for item in target_models:
                 if not isinstance(item, dict):
                     continue
                 entry_id = str(item.get("id", ""))
@@ -179,6 +188,13 @@ def ensure_appdata_catalog(
                 if cur_url and is_placeholder_url(cur_url) and new_url and not is_placeholder_url(new_url):
                     item["url"] = new_url
                     changed = True
+
+            # Append any newly introduced bundled catalog entries (e.g. English/Arabic/Urdu models)
+            for b_item in bundled_models:
+                if str(b_item["id"]) not in existing_ids:
+                    target_models.append(b_item)
+                    changed = True
+
             if changed:
                 target.write_text(
                     json.dumps(target_raw, indent=2, ensure_ascii=False),
@@ -503,51 +519,72 @@ def install_catalog_entry(
         shutil.rmtree(staging_dir, ignore_errors=True)
 
     try:
-        download_with_resume(
-            url=url,
-            dest_part=part_path,
-            cancel_event=cancel_event,
-            progress_cb=progress_cb,
-            retry_cb=retry_cb,
-        )
-        if archive_path.exists():
-            archive_path.unlink()
-        part_path.replace(archive_path)
-
-        if entry.sha256:
-            if stage_cb is not None:
-                stage_cb("verifying")
-            actual_hash = compute_sha256(archive_path)
-            if actual_hash != entry.sha256.lower():
-                raise ModelDownloadError(
-                    "corrupt_archive",
-                    f"SHA-256 mismatch: expected {entry.sha256}, got {actual_hash}",
+        if entry.archive == "hf_files":
+            base_url = url.rstrip("/")
+            if not entry.required_files:
+                raise ModelDownloadError("other", f"No required_files listed for hf_files entry {entry.id}")
+            staging_dir.mkdir(parents=True, exist_ok=True)
+            for fname in entry.required_files:
+                safe_fname = Path(fname).name
+                file_url = f"{base_url}/{safe_fname}"
+                f_part = root / f"{entry.id}__{safe_fname}.part"
+                download_with_resume(
+                    url=file_url,
+                    dest_part=f_part,
+                    cancel_event=cancel_event,
+                    progress_cb=progress_cb,
+                    retry_cb=retry_cb,
                 )
-
-        staging_dir.mkdir(parents=True, exist_ok=True)
-        if entry.archive == "file":
+                shutil.move(str(f_part), str(staging_dir / safe_fname))
             if stage_cb is not None:
                 stage_cb("verifying")
-            target_file_name = entry.required_files[0] if entry.required_files else filename
-            shutil.move(str(archive_path), str(staging_dir / target_file_name))
             verified_src = staging_dir
         else:
-            if stage_cb is not None:
-                stage_cb("extracting")
-            if entry.archive == "zip":
-                safe_extract_zip(archive_path, staging_dir)
-            else:
-                _safe_extract_tar(archive_path, staging_dir)
-            if stage_cb is not None:
-                stage_cb("verifying")
-            verified_src = _locate_extracted_model(
-                staging_dir, entry.required_files, entry.required_any_of
+            download_with_resume(
+                url=url,
+                dest_part=part_path,
+                cancel_event=cancel_event,
+                progress_cb=progress_cb,
+                retry_cb=retry_cb,
             )
-            if verified_src is None:
-                raise ModelDownloadError(
-                    "corrupt_archive",
-                    f"Required files missing after extraction: {', '.join(entry.required_files)}",
+            if archive_path.exists():
+                archive_path.unlink()
+            part_path.replace(archive_path)
+
+            if entry.sha256:
+                if stage_cb is not None:
+                    stage_cb("verifying")
+                actual_hash = compute_sha256(archive_path)
+                if actual_hash != entry.sha256.lower():
+                    raise ModelDownloadError(
+                        "corrupt_archive",
+                        f"SHA-256 mismatch: expected {entry.sha256}, got {actual_hash}",
+                    )
+
+            staging_dir.mkdir(parents=True, exist_ok=True)
+            if entry.archive == "file":
+                if stage_cb is not None:
+                    stage_cb("verifying")
+                target_file_name = entry.required_files[0] if entry.required_files else filename
+                shutil.move(str(archive_path), str(staging_dir / target_file_name))
+                verified_src = staging_dir
+            else:
+                if stage_cb is not None:
+                    stage_cb("extracting")
+                if entry.archive == "zip":
+                    safe_extract_zip(archive_path, staging_dir)
+                else:
+                    _safe_extract_tar(archive_path, staging_dir)
+                if stage_cb is not None:
+                    stage_cb("verifying")
+                verified_src = _locate_extracted_model(
+                    staging_dir, entry.required_files, entry.required_any_of
                 )
+                if verified_src is None:
+                    raise ModelDownloadError(
+                        "corrupt_archive",
+                        f"Required files missing after extraction: {', '.join(entry.required_files)}",
+                    )
 
         if not verify_model_folder(verified_src, entry.required_files, entry.required_any_of):
             raise ModelDownloadError("corrupt_archive", "Extracted model failed file verification")

@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 def create_online_recognizer(cfg: AppConfig) -> sherpa_onnx.OnlineRecognizer:
     """Create a sherpa-onnx streaming transducer recognizer from configuration."""
     model_dir = cfg.resolved_model_dir()
-    missing = cfg.missing_model_files()
+    missing = cfg.missing_model_files(cfg.speech_language)
     if missing:
         raise FileNotFoundError(f"Missing model files: {', '.join(missing)}")
 

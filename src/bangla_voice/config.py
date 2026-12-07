@@ -1,4 +1,4 @@
-"""Configuration, path resolution, RAM detection, logging, and Windows startup."""
+"""Configuration, path resolution, multi-language model lookup, RAM detection, logging, and Windows startup."""
 
 from __future__ import annotations
 
@@ -14,14 +14,26 @@ from typing import Any, Optional
 
 from bangla_voice import __app_name__
 
+SUPPORTED_SPEECH_LANGUAGES = ("bn", "en", "ar", "ur")
+
 DEFAULT_MODEL_FOLDER = "sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09"
+DEFAULT_EN_MODEL_FOLDER = "sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06"
 DEFAULT_MODEL_URL = (
     "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
     f"asr-models/{DEFAULT_MODEL_FOLDER}.tar.bz2"
 )
 DEFAULT_VAD_FOLDER = "silero-vad"
-DEFAULT_WHISPER_ID = "whisper-bn-turbo-ct2-int8"
-DEFAULT_WHISPER_FOLDER = "whisper-bn-ct2-int8"
+DEFAULT_WHISPER_ID = "whisper-multilingual-base"
+DEFAULT_WHISPER_FOLDER = "whisper-multilingual-base"
+MULTILINGUAL_WHISPER_FOLDERS = (
+    "whisper-multilingual-small",
+    "whisper-multilingual-base",
+)
+BANGLA_WHISPER_FOLDERS = (
+    "whisper-bn-ct2-int8",
+    "whisper-multilingual-small",
+    "whisper-multilingual-base",
+)
 
 # Endpoint presets: (rule1_min_trailing_silence, rule2_min_trailing_silence, rule3_min_utterance_length)
 ENDPOINT_PRESETS: dict[str, tuple[float, float, float]] = {
@@ -150,22 +162,35 @@ def get_installed_ram_gb() -> float:
     return 0.0
 
 
+def _is_valid_whisper_folder(folder: Path) -> bool:
+    if not folder.is_dir():
+        return False
+    base_ok = all(
+        (folder / name).is_file() and (folder / name).stat().st_size > 0
+        for name in ("model.bin", "config.json", "tokenizer.json")
+    )
+    vocab_ok = (folder / "vocabulary.json").is_file() or (folder / "vocabulary.txt").is_file()
+    return base_ok and vocab_ok
+
+
 @dataclass
 class AppConfig:
     """Persistent user configuration."""
 
-    language: str = "bn"  # "bn" or "en"
+    language: str = "en"  # UI display language: "en" or "bn"
+    speech_language: str = "bn"  # Active spoken typing language: "bn" | "en" | "ar" | "ur"
     recognition_mode: str = "fast"  # "fast" (sherpa-onnx streaming) or "accurate" (Whisper + VAD)
     hotkey: str = "Ctrl+Alt+B"
     mic_device_index: Optional[int] = None
     mic_device_name: str = ""
     typing_method: str = "unicode"  # "unicode" or "clipboard"
-    output_encoding: str = "unicode"  # "unicode" or "bijoy"
+    output_encoding: str = "unicode"  # "unicode" or "bijoy" (applies when speech_language == "bn")
     live_word_typing: bool = True  # Type stable completed words live while speaking (Mode A)
     trailing_space: bool = True
     start_with_windows: bool = False
+    show_main_on_startup: bool = True
 
-    # Floating bar position (None = centered near bottom)
+    # Floating bar position (None = top-right near edge or saved user coordinate)
     overlay_x: Optional[int] = None
     overlay_y: Optional[int] = None
 
@@ -190,7 +215,7 @@ class AppConfig:
     whisper_min_avg_logprob: float = -1.2
     whisper_max_no_speech_prob: float = 0.75
 
-    # Part 3: Local-only opt-in training sample saving
+    # Local-only opt-in training sample saving
     save_training_samples: bool = False
 
     # Inference & endpoint detection
@@ -221,26 +246,44 @@ class AppConfig:
             self.tokens_file,
         )
 
+    def _sherpa_folder_valid(self, folder: Path) -> bool:
+        return folder.is_dir() and all(
+            (folder / name).is_file() for name in self.required_model_filenames()
+        )
+
     def resolved_model_dir(self) -> Path:
+        """Resolve sherpa model directory for the active speech_language."""
+        return self.resolved_model_dir_for_language(self.speech_language)
+
+    def resolved_model_dir_for_language(self, speech_lang: str) -> Path:
+        if speech_lang == "en":
+            en_rel = Path(f"models/{DEFAULT_EN_MODEL_FOLDER}")
+            for root in get_resource_roots():
+                mdir = root / en_rel
+                if self._sherpa_folder_valid(mdir):
+                    return mdir
+            return resolve_resource_path(str(en_rel))
+
         candidate = Path(self.model_dir)
         if candidate.is_absolute():
-            if all((candidate / name).is_file() for name in self.required_model_filenames()):
+            if self._sherpa_folder_valid(candidate):
                 return candidate
             fallback_rel = Path(f"models/{DEFAULT_MODEL_FOLDER}")
             for root in get_resource_roots():
                 mdir = root / fallback_rel
-                if all((mdir / name).is_file() for name in self.required_model_filenames()):
+                if self._sherpa_folder_valid(mdir):
                     return mdir
             return candidate
         for root in get_resource_roots():
             mdir = root / candidate
-            if all((mdir / name).is_file() for name in self.required_model_filenames()):
+            if self._sherpa_folder_valid(mdir):
                 return mdir
         return resolve_resource_path(self.model_dir)
 
-    def missing_model_files(self) -> list[str]:
+    def missing_model_files(self, speech_lang: Optional[str] = None) -> list[str]:
         """Return list of missing required sherpa-onnx streaming model file paths."""
-        mdir = self.resolved_model_dir()
+        lang = speech_lang or self.speech_language
+        mdir = self.resolved_model_dir_for_language(lang)
         required = [mdir / name for name in self.required_model_filenames()]
         return [str(p) for p in required if not p.is_file()]
 
@@ -265,36 +308,90 @@ class AppConfig:
         return self.resolved_vad_model_dir() / "silero_vad.onnx"
 
     def resolved_whisper_model_dir(self) -> Path:
+        return self.resolved_whisper_model_dir_for_language(self.speech_language)
+
+    def resolved_whisper_model_dir_for_language(self, speech_lang: str) -> Path:
+        # 1. Check user's explicitly configured whisper_model_dir if compatible with language
         candidate = Path(self.whisper_model_dir)
         if candidate.is_absolute():
-            if (candidate / "model.bin").is_file():
-                return candidate
-            fallback_rel = Path(f"models/{DEFAULT_WHISPER_FOLDER}")
+            if _is_valid_whisper_folder(candidate):
+                if speech_lang == "bn" or candidate.name != "whisper-bn-ct2-int8":
+                    return candidate
+        else:
             for root in get_resource_roots():
-                mdir = root / fallback_rel
-                if (mdir / "model.bin").is_file():
-                    return mdir
-            return candidate
-        for root in get_resource_roots():
-            mdir = root / candidate
-            if (mdir / "model.bin").is_file():
-                return mdir
-        return resolve_resource_path(self.whisper_model_dir)
+                mdir = root / candidate
+                if _is_valid_whisper_folder(mdir):
+                    if speech_lang == "bn" or mdir.name != "whisper-bn-ct2-int8":
+                        return mdir
 
-    def missing_whisper_mode_requirements(self) -> list[str]:
-        """Return missing model IDs ('silero-vad', whisper_model_id) for Accurate Mode."""
+        # 2. Search installed whisper folders matching speech_lang
+        search_folders = BANGLA_WHISPER_FOLDERS if speech_lang == "bn" else MULTILINGUAL_WHISPER_FOLDERS
+        for folder_name in search_folders:
+            rel = Path(f"models/{folder_name}")
+            for root in get_resource_roots():
+                mdir = root / rel
+                if _is_valid_whisper_folder(mdir):
+                    return mdir
+
+        return resolve_resource_path(f"models/{DEFAULT_WHISPER_FOLDER}")
+
+    def missing_whisper_mode_requirements(self, speech_lang: Optional[str] = None) -> list[str]:
+        """Return missing model IDs ('silero-vad', whisper_model_id) for Whisper / Accurate Mode."""
+        lang = speech_lang or self.speech_language
         missing: list[str] = []
         if not self.resolved_vad_file().is_file():
             missing.append("silero-vad")
-        wdir = self.resolved_whisper_model_dir()
-        base_ok = all(
-            (wdir / name).is_file()
-            for name in ("model.bin", "config.json", "tokenizer.json", "preprocessor_config.json")
-        )
-        vocab_ok = (wdir / "vocabulary.json").is_file() or (wdir / "vocabulary.txt").is_file()
-        if not (base_ok and vocab_ok):
-            missing.append(self.whisper_model_id or DEFAULT_WHISPER_ID)
+        wdir = self.resolved_whisper_model_dir_for_language(lang)
+        if not _is_valid_whisper_folder(wdir):
+            if self.whisper_model_id and (lang == "bn" or self.whisper_model_id != "whisper-bn-turbo-ct2-int8"):
+                missing.append(self.whisper_model_id)
+            else:
+                missing.append(DEFAULT_WHISPER_ID)
         return missing
+
+    def effective_engine_for_speech(self, speech_lang: Optional[str] = None) -> str:
+        """Return 'sherpa' or 'whisper' to run for the given spoken language."""
+        lang = speech_lang or self.speech_language
+        if lang in ("ar", "ur"):
+            return "whisper"
+        if lang == "en":
+            if self.recognition_mode == "accurate":
+                return "whisper"
+            # If user hasn't downloaded English Zipformer yet, but already has Multilingual Whisper, use Whisper
+            if self.missing_model_files("en") and not self.missing_whisper_mode_requirements("en"):
+                return "whisper"
+            return "sherpa"
+        # Bangla ('bn')
+        return "whisper" if self.recognition_mode == "accurate" else "sherpa"
+
+    def is_speech_language_ready(self, speech_lang: Optional[str] = None) -> bool:
+        """Return True if the selected spoken language has its offline model installed."""
+        lang = speech_lang or self.speech_language
+        if lang == "bn":
+            if self.recognition_mode == "accurate":
+                return not bool(self.missing_whisper_mode_requirements("bn"))
+            return not bool(self.missing_model_files("bn"))
+        if lang == "en":
+            return (not bool(self.missing_model_files("en"))) or (
+                not bool(self.missing_whisper_mode_requirements("en"))
+            )
+        # Arabic / Urdu require Silero VAD + multilingual Whisper
+        return not bool(self.missing_whisper_mode_requirements(lang))
+
+    def missing_requirements_for_speech(self, speech_lang: Optional[str] = None) -> list[str]:
+        """Return catalog entry IDs needed before starting voice typing in `speech_lang`."""
+        lang = speech_lang or self.speech_language
+        if lang == "bn":
+            if self.recognition_mode == "accurate":
+                return self.missing_whisper_mode_requirements("bn")
+            return ["sherpa-bn-streaming"] if self.missing_model_files("bn") else []
+        if lang == "en":
+            if self.recognition_mode == "accurate":
+                return self.missing_whisper_mode_requirements("en")
+            if not self.missing_model_files("en") or not self.missing_whisper_mode_requirements("en"):
+                return []
+            return ["sherpa-en-streaming"]
+        return self.missing_whisper_mode_requirements(lang)
 
 
 def load_config() -> AppConfig:
@@ -312,6 +409,10 @@ def load_config() -> AppConfig:
             cfg.num_threads = default_num_threads()
         if not cfg.model_download_url:
             cfg.model_download_url = DEFAULT_MODEL_URL
+        if cfg.language not in ("en", "bn"):
+            cfg.language = "en"
+        if cfg.speech_language not in SUPPORTED_SPEECH_LANGUAGES:
+            cfg.speech_language = "bn"
         if cfg.output_encoding not in ("unicode", "bijoy"):
             cfg.output_encoding = "unicode"
         if cfg.recognition_mode not in ("fast", "accurate"):

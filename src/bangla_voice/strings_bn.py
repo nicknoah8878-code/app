@@ -1,26 +1,61 @@
-"""Bengali (default) and English UI localization strings across all features."""
+"""Bengali and English UI localization strings across Universal Voice Typing features."""
 
 from __future__ import annotations
 
 STRINGS: dict[str, dict[str, str]] = {
     "bn": {
-        "app_title": "বাংলা ভয়েস টাইপিং",
-        "tray_idle": "বাংলা ভয়েস টাইপিং — প্রস্তুত ({hotkey})",
-        "tray_listening": "বাংলা ভয়েস টাইপিং — শুনছে... ({hotkey})",
-        "menu_start": "শুরু করুন ({hotkey})",
-        "menu_stop": "থামুন ({hotkey})",
-        "menu_show_bar": "ভাসমান বার দেখান",
-        "menu_hide_bar": "ভাসমান বার লুকান",
-        "menu_encoding_unicode": "মোড: ইউনিকোড",
-        "menu_encoding_bijoy": "মোড: বিজয় (SutonnyMJ)",
+        "app_title": "Universal Voice Typing",
+        "app_subtitle": "Speak • Type • Everywhere",
+        "tray_idle": "Universal Voice Typing — প্রস্তুত ({hotkey})",
+        "tray_listening": "Universal Voice Typing — শুনছে... ({hotkey})",
+        "menu_start": "ভয়েস টাইপিং শুরু করুন",
+        "menu_stop": "ভয়েস টাইপিং থামান",
+        "menu_show_main": "মূল উইন্ডো খুলুন",
+        "menu_show_bar": "ভাসমান উইজেট দেখান",
+        "menu_hide_bar": "ভাসমান উইজেট লুকান",
+        "menu_select_language": "ভাষা নির্বাচন করুন",
+        "menu_encoding_unicode": "বাংলা আউটপুট: ইউনিকোড",
+        "menu_encoding_bijoy": "বাংলা আউটপুট: বিজয় (SutonnyMJ)",
         "menu_mode_fast": "ইঞ্জিন: দ্রুত মোড (Zipformer) ✓",
         "menu_mode_accurate": "ইঞ্জিন: নির্ভুল মোড (Whisper) ✓",
         "menu_review": "রিভিউ ও প্রশিক্ষণ নমুনা",
-        "menu_settings": "সেটিংস",
+        "menu_settings": "সেটিংস খুলুন",
         "menu_about": "সম্পর্কে",
         "menu_quit": "বন্ধ করুন",
+        "nav_home": "হোম",
+        "nav_languages": "ভাষা ম্যানেজার",
+        "nav_settings": "সেটিংস",
+        "nav_hotkeys": "হটকি",
+        "nav_about": "সম্পর্কে",
+        "home_click_start": "ভয়েস টাইপিং শুরু করতে\nক্লিক করুন",
+        "home_listening_stop": "শুনছে ({speech_lang})...\nথামাতে ক্লিক করুন",
+        "home_loading": "অফলাইন মডেল লোড হচ্ছে...",
+        "home_or_press": "অথবা চাপুন",
+        "home_select_lang": "ভাষা নির্বাচন করুন",
+        "home_lang_ready": "{name} ভাষা অফলাইনে ব্যবহারের জন্য প্রস্তুত",
+        "home_lang_missing": "{name} ব্যবহারের জন্য অফলাইন মডেল ডাউনলোড প্রয়োজন",
+        "home_btn_download_lang": "{name} মডেল ডাউনলোড করুন",
+        "speech_lang_bn": "বাংলা",
+        "speech_lang_en": "English",
+        "speech_lang_ar": "العربية",
+        "speech_lang_ur": "اردو",
+        "speech_lang_sub_bn": "Bangla",
+        "speech_lang_sub_en": "English",
+        "speech_lang_sub_ar": "Arabic",
+        "speech_lang_sub_ur": "Urdu",
+        "feat_offline_title": "সম্পূর্ণ অফলাইন",
+        "feat_offline_sub": "ইন্টারনেট প্রয়োজন নেই",
+        "feat_light_title": "হালকা ও দ্রুত",
+        "feat_light_sub": "কম রিসোর্স ব্যবহার করে",
+        "feat_privacy_title": "গোপনীয়তা প্রথম",
+        "feat_privacy_sub": "আপনার ডেটা সম্পূর্ণ সুরক্ষিত",
+        "feat_onetime_title": "একবার ডাউনলোড",
+        "feat_onetime_sub": "চিরকাল অফলাইনে ব্যবহার",
+        "overlay_title": "Voice Typing",
+        "overlay_sub_idle": "(শুরু / থামাতে ক্লিক করুন)",
+        "overlay_sub_listening": "শুনছে... কথা বলুন",
         "overlay_idle": "প্রস্তুত — শুরু করতে ক্লিক করুন বা {hotkey} চাপুন",
-        "overlay_listening": "শুনছে... বাংলায় বলুন",
+        "overlay_listening": "শুনছে... কথা বলুন",
         "overlay_loading": "মডেল লোড হচ্ছে...",
         "overlay_processing": "প্রসেসিং...",
         "overlay_btn_start": "শুরু",
@@ -30,29 +65,30 @@ STRINGS: dict[str, dict[str, str]] = {
         "overlay_tip_encoding": "ইউনিকোড ↔ বিজয় (SutonnyMJ) পরিবর্তন করুন",
         "mode_unicode": "ইউনিকোড",
         "mode_bijoy": "বিজয় (SutonnyMJ)",
-        "notify_started": "ভয়েস টাইপিং চালু হয়েছে। বাংলায় কথা বলুন।",
+        "notify_started": "ভয়েস টাইপিং চালু হয়েছে।",
         "notify_stopped": "ভয়েস টাইপিং বন্ধ হয়েছে।",
-        "notify_loading_whisper": "নির্ভুল মোডের Whisper মডেল লোড হচ্ছে, অনুগ্রহ করে একটু অপেক্ষা করুন...",
+        "notify_loading_whisper": "অফলাইন Whisper মডেল লোড হচ্ছে, অনুগ্রহ করে একটু অপেক্ষা করুন...",
         "notify_mode_fast": "স্পিচ ইঞ্জিন পরিবর্তন করে 'দ্রুত মোড (Zipformer)' চালু করা হয়েছে।",
         "notify_mode_accurate": "স্পিচ ইঞ্জিন পরিবর্তন করে 'নির্ভুল মোড (Whisper)' চালু করা হয়েছে।",
+        "notify_lang_changed": "সক্রিয় ভাষা পরিবর্তন হয়েছে: {name}",
         "notify_already_running": "অ্যাপটি ইতিমধ্যে চালু আছে।",
-        "err_model_missing_title": "বাংলা স্পিচ মডেল পাওয়া যায়নি",
+        "err_model_missing_title": "স্পিচ মডেল পাওয়া যায়নি",
         "err_model_missing_body": (
-            "বাংলা স্পিচ মডেল ফাইল পাওয়া যায়নি:\n{path}\n\n"
+            "স্পিচ মডেল ফাইল পাওয়া যায়নি:\n{path}\n\n"
             "আপনি কি এখন ইন্টারনেট থেকে মডেলটি ডাউনলোড করতে চান? "
             "(শুধু ডাউনলোডের জন্য ইন্টারনেট লাগবে; পরে সম্পূর্ণ অফলাইনে চলবে।)"
         ),
         "err_catalog_missing_body": (
-            "প্রয়োজনীয় মডেল পাওয়া যায়নি: {name} (প্রায় {size} MB)।\n\n"
-            "আপনি কি এখন এটি ডাউনলোড করতে চান? (শুধু এই ডাউনলোডের জন্যই ইন্টারনেট লাগবে।)"
+            "প্রয়োজনীয় অফলাইন মডেল পাওয়া যায়নি: {name} (প্রায় {size} MB)।\n\n"
+            "আপনি কি এখন এটি ডাউনলোড করতে চান? (একবার ডাউনলোড করলেই চিরকাল অফলাইনে চলবে।)"
         ),
         "err_whisper_missing_body": (
-            "নির্ভুল মোডের জন্য Silero VAD ও Whisper মডেল ইনস্টল থাকা প্রয়োজন।\n"
+            "এই মোড/ভাষার জন্য অফলাইন মডেল ইনস্টল থাকা প্রয়োজন।\n"
             "অনুপস্থিত: {items}\n\nআপনি কি এখন ডাউনলোড করতে চান?"
         ),
         "btn_download_now": "এখনই ডাউনলোড করুন",
         "btn_later": "পরে",
-        "dlg_dl_title": "বাংলা মডেল ডাউনলোড",
+        "dlg_dl_title": "অফলাইন মডেল ডাউনলোড",
         "dlg_dl_preparing": "ডাউনলোড শুরু হচ্ছে...",
         "dlg_dl_downloading": "মডেল ডাউনলোড হচ্ছে... {downloaded:.1f} MB / {total:.1f} MB",
         "dlg_dl_downloading_unknown": "মডেল ডাউনলোড হচ্ছে... {downloaded:.1f} MB",
@@ -61,23 +97,19 @@ STRINGS: dict[str, dict[str, str]] = {
         "dlg_dl_retrying": "সংযোগ বিচ্ছিন্ন হয়েছে, আবার চেষ্টা করা হচ্ছে ({attempt}/3)...",
         "dlg_dl_extracting": "ফাইল আনজিপ/এক্সট্র্যাক্ট করা হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...",
         "dlg_dl_verifying": "মডেল ফাইল যাচাই করা হচ্ছে...",
-        "dlg_dl_success": "বাংলা মডেল সফলভাবে ইনস্টল হয়েছে! এখন সম্পূর্ণ অফলাইনে ব্যবহার করতে পারবেন।",
+        "dlg_dl_success": "মডেল সফলভাবে ইনস্টল হয়েছে! এখন সম্পূর্ণ অফলাইনে ব্যবহার করতে পারবেন।",
         "dlg_dl_no_internet": (
             "ইন্টারনেট সংযোগ পাওয়া যায়নি বা সার্ভারের সাথে যোগাযোগ করা যায়নি।\n\n"
             "অনুগ্রহ করে ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।\nবিস্তারিত: {detail}"
         ),
         "dlg_dl_err_404": (
             "সার্ভারে মডেল ফাইলটি পাওয়া যায়নি (HTTP 404)।\n"
-            "অনুগ্রহ করে সেটিংস থেকে মডেল URL পরীক্ষা করুন (Whisper মডেলের ক্ষেত্রে আপনার GitHub রিপোজিটরিতে Actions → Convert Whisper model একবার চালাতে হবে)।\n"
+            "অনুগ্রহ করে সেটিংস থেকে মডেল URL পরীক্ষা করুন।\n"
             "বিস্তারিত: {detail}"
         ),
         "dlg_dl_err_placeholder_url": (
-            "Whisper মডেলের ডাউনলোড লিংক এখনো সেট করা হয়নি (YOUR_GITHUB_USERNAME/YOUR_REPO_NAME দেওয়া আছে)।\n\n"
-            "সমাধান:\n"
-            "১) আপনার GitHub রিপোজিটরিতে যান → Actions → 'Convert Whisper model' → 'Run workflow' ক্লিক করে একবার চালান (প্রায় ১০-১৫ মিনিট লাগবে)।\n"
-            "২) নতুন তৈরি ইনস্টলার ব্যবহার করলে বা নিচের 'মডেল ডাউনলোড URL' ঘরে আপনার GitHub Release লিংক বসালে ডাউনলোড হয়ে যাবে:\n"
-            "   https://github.com/<আপনার-ইউজারনেম>/<রিপো-নাম>/releases/download/models/whisper-bn-ct2-int8.zip\n\n"
-            "দ্রষ্টব্য: Whisper ছাড়াও 'দ্রুত মোড (Zipformer)' ইতিমধ্যেই ইনস্টল আছে এবং এখনই বাংলা টাইপ করতে পারবেন!"
+            "এই কাস্টম মডেলের ডাউনলোড লিংক এখনো সেট করা হয়নি (YOUR_GITHUB_USERNAME/YOUR_REPO_NAME দেওয়া আছে)।\n\n"
+            "আপনি ভাষা ম্যানেজার থেকে সরাসরি Multilingual Whisper Base/Small অথবা Zipformer ডাউনলোড করতে পারেন!"
         ),
         "dlg_dl_err_disk_full": (
             "ডিস্কে পর্যাপ্ত খালি জায়গা নেই। কিছু জায়গা খালি করে আবার চেষ্টা করুন।\nবিস্তারিত: {detail}"
@@ -91,31 +123,35 @@ STRINGS: dict[str, dict[str, str]] = {
         "err_no_mic_body": "কোনো কার্যকর মাইক্রোফোন শনাক্ত করা যায়নি। অনুগ্রহ করে মাইক্রোফোন সংযুক্ত করে আবার চেষ্টা করুন।",
         "err_mic_disconnected": "মাইক্রোফোন সংযোগ বিচ্ছিন্ন হয়েছে। শোনা বন্ধ করা হলো।",
         "err_hotkey_title": "হটকি নিবন্ধন ব্যর্থ",
-        "err_hotkey_body": "'{hotkey}' হটকিটি অন্য কোনো অ্যাপ ব্যবহার করছে। অনুগ্রহ করে সেটিংস থেকে অন্য একটি হটকি বেছে নিন।",
+        "err_hotkey_body": "'{hotkey}' হটকিটি অন্য কোনো অ্যাপ ব্যবহার করছে। অনুগ্রহ করে Hotkeys থেকে অন্য একটি হটকি বেছে নিন।",
         "err_admin_target": (
             "লক্ষ্য উইন্ডোটি Administrator মোডে চলছে। সাধারণ মোডে থাকা অ্যাপ থেকে সেখানে টাইপ করা যায় না। "
-            "সেই অ্যাপে টাইপ করতে চাইলে Bangla Voice Typing-কে 'Run as administrator' হিসেবে চালু করুন।"
+            "সেই অ্যাপে টাইপ করতে চাইলে Universal Voice Typing-কে 'Run as administrator' হিসেবে চালু করুন।"
         ),
         "err_oom": "মেমোরি (RAM) যথেষ্ট নয়। থ্রেড সংখ্যা কমিয়ে বা দ্রুত মোড ব্যবহার করে আবার চেষ্টা করুন।",
         "err_generic": "একটি ত্রুটি ঘটেছে: {detail}",
-        "settings_title": "সেটিংস — বাংলা ভয়েস টাইপিং",
+        "settings_title": "সেটিংস — Universal Voice Typing",
         "tab_voice_mode": "ভয়েস ও মোড",
         "tab_typing_bijoy": "টাইপিং ও বিজয়",
         "tab_models_speed": "মডেল ও স্পিড",
         "tab_corrections_data": "সংশোধন ও ডেটা",
-        "lbl_language": "ভাষা (Language):",
+        "lbl_language": "ইন্টারফেস ভাষা:",
         "lang_bn": "বাংলা",
         "lang_en": "English",
-        "lbl_recognition_mode": "স্পিচ শনাক্তকরণ মোড:",
-        "mode_fast_label": "দ্রুত মোড (কথা বলার সাথে সাথে — sherpa-onnx)",
+        "lbl_recognition_mode": "বাংলা/ইংরেজি শনাক্তকরণ মোড:",
+        "mode_fast_label": "দ্রুত মোড (কথা বলার সাথে সাথে — Zipformer)",
         "mode_accurate_label": "নির্ভুল মোড (বাক্য শেষে — Whisper + Silero VAD)",
-        "mode_accurate_note": "নির্ভুল মোডে কথা বলার সময় নয়, বিরতি নেওয়ার পর বাক্য শেষে বাংলা টাইপ হবে।",
-        "whisper_ram_warning": "সতর্কতা: আপনার পিসিতে প্রায় {ram:.1f} GB RAM শনাক্ত হয়েছে। 8 GB-এর কম RAM-এ বড় Whisper মডেল ধীর হতে পারে।",
+        "mode_accurate_note": "নির্ভুল মোডে (এবং আরবি/উর্দুতে) বিরতি নেওয়ার পর বাক্য শেষে টাইপ হবে।",
+        "whisper_ram_warning": "সতর্কতা: আপনার পিসিতে প্রায় {ram:.1f} GB RAM শনাক্ত হয়েছে। বড় Whisper মডেল ধীর হতে পারে।",
         "lbl_initial_prompt": "ইঙ্গিত শব্দ (initial prompt):",
         "initial_prompt_placeholder": "যেমন: আসসালামু আলাইকুম ইনশাআল্লাহ মাশাআল্লাহ",
-        "initial_prompt_note": "ঐচ্ছিক (শুধু নির্ভুল মোড): আরবি বা বিশেষ শব্দের বানান ঠিক রাখতে কয়েকটি শব্দ লিখে দিতে পারেন।",
+        "initial_prompt_note": "ঐচ্ছিক (Whisper মোড): বিশেষ শব্দের বানান ঠিক রাখতে কয়েকটি শব্দ লিখে দিতে পারেন।",
         "lbl_hotkey": "গ্লোবাল হটকি:",
         "lbl_key": "কী:",
+        "hotkey_hint": "পিসির যেকোনো অ্যাপে ভয়েস টাইপিং শুরু বা বন্ধ করতে এই শর্টকাট ব্যবহার করুন।",
+        "hotkey_apply": "হটকি প্রয়োগ করুন",
+        "hotkey_saved": "গ্লোবাল হটকি আপডেট হয়েছে: {hotkey}",
+        "hotkey_presets": "দ্রুত প্রিসেট:",
         "lbl_mic": "মাইক্রোফোন:",
         "mic_default": "সিস্টেম ডিফল্ট মাইক্রোফোন",
         "btn_mic_test": "মাইক্রোফোন পরীক্ষা",
@@ -123,14 +159,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "mic_test_ok": "মাইক্রোফোন কাজ করছে (শব্দের মাত্রা: {level}%)",
         "mic_test_quiet": "মাইক্রোফোন চালু আছে, কিন্তু কোনো শব্দ পাওয়া যায়নি।",
         "mic_test_fail": "মাইক্রোফোন পরীক্ষা ব্যর্থ হয়েছে: {detail}",
-        "lbl_output_encoding": "আউটপুট ফরম্যাট (কিবোর্ড):",
+        "lbl_output_encoding": "বাংলা আউটপুট ফরম্যাট:",
         "enc_unicode": "ইউনিকোড (Notepad, Word, Chrome, WhatsApp)",
-        "enc_bijoy": "বিজয় ক্লাসিক / SutonnyMJ (SendInput UTF-16)",
-        "bijoy_notice": "Bijoy মোডে লেখার আগে Word বা অন্য প্রোগ্রামে ফন্ট SutonnyMJ বেছে নিন।",
+        "enc_bijoy": "বিজয় ক্লাসিক / SutonnyMJ (MS Word)",
+        "bijoy_notice": "Bijoy মোডে লেখার আগে Word-এ ফন্ট SutonnyMJ বেছে নিন।",
         "bijoy_font_ok": "SutonnyMJ ফন্ট এই পিসিতে ইনস্টল করা আছে।",
         "bijoy_font_missing": (
             "সতর্কতা: এই পিসিতে 'SutonnyMJ' ফন্ট পাওয়া যায়নি। Bijoy মোডে বাংলা দেখতে পিসিতে "
-            "SutonnyMJ ফন্ট ইনস্টল করতে হবে (লাইসেন্সের কারণে ফন্টটি অ্যাপের সাথে দেওয়া হয়নি)।"
+            "SutonnyMJ ফন্ট ইনস্টল করতে হবে।"
         ),
         "btn_bijoy_test": "Bijoy টেস্ট",
         "bijoy_test_countdown": "{sec} সেকেন্ডের মধ্যে Word বা Notepad-এ (SutonnyMJ ফন্টসহ) ক্লিক করুন...",
@@ -144,8 +180,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "chk_live_word_typing": "কথা বলার সাথে সাথে শব্দ টাইপ করুন (শুধু দ্রুত মোড)",
         "chk_trailing_space": "প্রতিটি বাক্য বা শব্দের পর একটি স্পেস যোগ করুন",
         "chk_start_windows": "উইন্ডোজ চালুর সাথে সাথে স্বয়ংক্রিয়ভাবে চালু করুন",
-        "lbl_whisper_model_choice": "Whisper মডেল (নির্ভুল মোড):",
-        "whisper_none_installed": "কোনো Whisper মডেল ইনস্টল নেই — নিচের তালিকা থেকে ডাউনলোড করুন",
+        "lbl_whisper_model_choice": "Whisper মডেল:",
+        "whisper_none_installed": "কোনো Whisper মডেল ইনস্টল নেই — ভাষা ম্যানেজার থেকে ডাউনলোড করুন",
         "lbl_model_dir": "মডেল ফোল্ডার:",
         "lbl_model_url": "মডেল ডাউনলোড URL:",
         "btn_download_model": "সিলেক্টেড ডাউনলোড করুন",
@@ -161,12 +197,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_vad_max_speech": "সর্বোচ্চ দৈর্ঘ্য (সে.):",
         "lbl_whisper_beam": "Beam Size:",
         "lbl_active_engine": "সক্রিয় মডেল / মোড:",
-        "models_switch_guide": "টিপস: নিচের তালিকা থেকে মডেল ডাউনলোড করুন, আর উপরের (অথবা সিস্টেম ট্রে মেনু থেকে) 'সক্রিয় মডেল / মোড' বদলে দ্রুত (Zipformer) অথবা নির্ভুল (Whisper) ব্যবহার করে ট্রাই করুন।",
+        "models_switch_guide": "একবার ডাউনলোড করলেই বাংলা, English, العربية ও اردو চিরকাল অফলাইনে চলবে। বাংলা Zipformer আগে থেকেই প্রস্তুত আছে।",
         "cat_col_name": "মডেলের নাম",
         "cat_col_size": "আকার",
         "cat_col_status": "অবস্থা",
         "cat_col_actions": "কাজ",
-        "cat_status_installed": "ইনস্টল আছে",
+        "cat_status_installed": "অফলাইনে প্রস্তুত ✓",
         "cat_status_missing": "ইনস্টল নেই",
         "btn_download_short": "ডাউনলোড করুন",
         "btn_delete_short": "মুছুন",
@@ -175,9 +211,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_speed_test": "গতি পরীক্ষা",
         "speed_test_running": "পরীক্ষা চলছে...",
         "speed_test_result_fast": "সময়: {elapsed:.2f} সে. (অডিও {dur:.1f} সে., RTF {rtf:.2f}x) — ব্যবহারের জন্য যথেষ্ট দ্রুত।",
-        "speed_test_result_slow": "সময়: {elapsed:.2f} সে. (অডিও {dur:.1f} সে., RTF {rtf:.2f}x) — পিসিতে কিছুটা ধীর হতে পারে; দ্রুত মোড ব্যবহার করুন।",
+        "speed_test_result_slow": "সময়: {elapsed:.2f} সে. (অডিও {dur:.1f} সে., RTF {rtf:.2f}x) — দ্রুত মোড ব্যবহার করতে পারেন।",
         "speed_test_failed": "গতি পরীক্ষা ব্যর্থ হয়েছে: {detail}",
-        "corr_note": "এখানে মডেলের নিয়মিত পুনরাবৃত্তি হওয়া ভুল বানান (wrong → right) যোগ করুন। প্রতিটি চূড়ান্ত বাক্য টাইপের আগেই এটি প্রয়োগ হবে।",
+        "corr_note": "এখানে মডেলের নিয়মিত পুনরাবৃত্তি হওয়া ভুল বানান (wrong → right) যোগ করুন।",
         "corr_col_wrong": "মডেল যা ভুল লেখে",
         "corr_col_right": "সঠিক বানান",
         "corr_col_enabled": "সক্রিয়",
@@ -186,18 +222,19 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_delete": "মুছুন",
         "btn_import": "ইম্পোর্ট (JSON/CSV)",
         "btn_export": "এক্সপোর্ট (JSON/CSV)",
+        "btn_open_corrections": "সংশোধন অভিধান খুলুন",
         "corr_dlg_wrong": "ভুল শব্দ বা বাক্যাংশ:",
         "corr_dlg_right": "সঠিক বাংলা রূপ:",
         "corr_dlg_enabled": "সক্রিয় রাখুন",
         "corr_import_ok": "{count}টি সংশোধন নিয়ম সফলভাবে যোগ হয়েছে।",
         "corr_export_ok": "সংশোধন তালিকা সংরক্ষিত হয়েছে:\n{path}",
         "chk_save_samples": "প্রশিক্ষণের জন্য নমুনা সংরক্ষণ করুন (অপশনাল)",
-        "privacy_samples_note": "গোপনীয়তা: চালু থাকলে শেষ ৫০টি কথার অডিও শুধু আপনার এই পিসিতেই থাকবে; ইন্টারনেটে কিছুই আপলোড করা হবে না।",
+        "privacy_samples_note": "গোপনীয়তা: সব অডিও শুধু আপনার পিসিতেই থাকে; ইন্টারনেটে কিছুই আপলোড হয় না।",
         "btn_open_review": "রিভিউ ও প্রশিক্ষণ নমুনা খুলুন",
         "review_title": "রিভিউ ও প্রশিক্ষণ নমুনা",
         "review_privacy_note": "গোপনীয়তা: সব অডিও এবং টেক্সট শুধু আপনার এই পিসিতেই (%APPDATA%\\BanglaVoiceTyping\\dataset) সংরক্ষিত থাকে।",
         "review_lbl_model_text": "মডেলের মূল আউটপুট:",
-        "review_lbl_corrected": "সঠিক বাংলা (প্রয়োজনে সংশোধন করুন):",
+        "review_lbl_corrected": "সঠিক টেক্সট (প্রয়োজনে সংশোধন করুন):",
         "review_btn_play": "শুনুন",
         "review_btn_save": "নমুনা সংরক্ষণ",
         "review_btn_add_correction": "সংশোধন হিসেবে যোগ করুন",
@@ -216,35 +253,71 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_close": "বন্ধ করুন",
         "btn_save": "সংরক্ষণ করুন",
         "btn_cancel": "বাতিল",
-        "about_title": "সম্পর্কে — বাংলা ভয়েস টাইপিং",
+        "btn_open_appdata": "ডেটা ফোল্ডার খুলুন",
+        "about_title": "সম্পর্কে — Universal Voice Typing",
         "about_body": (
-            "বাংলা ভয়েস টাইপিং (সংস্করণ {version})\n\n"
-            "উইন্ডোজ ১০ ও ১১-এর জন্য সম্পূর্ণ অফলাইন বাংলা ভয়েস টাইপিং অ্যাপ।\n"
+            "Universal Voice Typing (সংস্করণ {version})\n\n"
+            "Speak • Type • Everywhere — উইন্ডোজ ১০ ও ১১-এর জন্য সম্পূর্ণ অফলাইন বহুভাষী ভয়েস টাইপিং।\n"
+            "• ভাষা: বাংলা (Unicode ও বিজয় SutonnyMJ), English, العربية (Arabic), اردو (Urdu)\n"
             "• দ্রুত মোড: sherpa-onnx (CPU Zipformer2 স্ট্রিমিং)\n"
-            "• নির্ভুল মোড: Silero VAD + faster-whisper (CPU int8)\n"
-            "• আউটপুট: ইউনিকোড এবং বিজয় ক্লাসিক (SutonnyMJ) কনভার্টার\n"
-            "• সংশোধন অভিধান ও লোকাল প্রশিক্ষণ নমুনা সংগ্রহ\n\n"
-            "টিপস: ভাসমান বারটি টেনে পর্দার যেকোনো জায়গায় সরাতে পারবেন। {hotkey} চেপে বা বার-এর 'শুরু' বোতামে ক্লিক করে শুরু করুন।"
+            "• নির্ভুল / বহুভাষী মোড: Silero VAD + faster-whisper (CPU int8)\n"
+            "• গোপনীয়তা: কোনো ক্লাউড বা সার্ভারে অডিও পাঠানো হয় না\n\n"
+            "শর্টকাট: {hotkey} চেপে অথবা ভাসমান উইজেটে ক্লিক করে শুরু/থামান।"
         ),
     },
     "en": {
-        "app_title": "Bangla Voice Typing",
-        "tray_idle": "Bangla Voice Typing — Ready ({hotkey})",
-        "tray_listening": "Bangla Voice Typing — Listening... ({hotkey})",
-        "menu_start": "Start Listening ({hotkey})",
-        "menu_stop": "Stop Listening ({hotkey})",
-        "menu_show_bar": "Show Floating Bar",
-        "menu_hide_bar": "Hide Floating Bar",
-        "menu_encoding_unicode": "Output: Unicode",
-        "menu_encoding_bijoy": "Output: Bijoy (SutonnyMJ)",
+        "app_title": "Universal Voice Typing",
+        "app_subtitle": "Speak • Type • Everywhere",
+        "tray_idle": "Universal Voice Typing — Ready ({hotkey})",
+        "tray_listening": "Universal Voice Typing — Listening... ({hotkey})",
+        "menu_start": "Start Voice Typing",
+        "menu_stop": "Stop Voice Typing",
+        "menu_show_main": "Open Main Window",
+        "menu_show_bar": "Show Floating Widget",
+        "menu_hide_bar": "Hide Floating Widget",
+        "menu_select_language": "Select Language",
+        "menu_encoding_unicode": "Bangla Output: Unicode",
+        "menu_encoding_bijoy": "Bangla Output: Bijoy (SutonnyMJ)",
         "menu_mode_fast": "Engine: Fast Mode (Zipformer) ✓",
         "menu_mode_accurate": "Engine: Accurate Mode (Whisper) ✓",
         "menu_review": "Review & Training Samples",
-        "menu_settings": "Settings",
+        "menu_settings": "Open Settings",
         "menu_about": "About",
-        "menu_quit": "Quit",
+        "menu_quit": "Exit",
+        "nav_home": "Home",
+        "nav_languages": "Language Manager",
+        "nav_settings": "Settings",
+        "nav_hotkeys": "Hotkeys",
+        "nav_about": "About",
+        "home_click_start": "Click to Start\nVoice Typing",
+        "home_listening_stop": "Listening ({speech_lang})...\nClick to Stop",
+        "home_loading": "Loading offline model...",
+        "home_or_press": "Or press",
+        "home_select_lang": "Select Language",
+        "home_lang_ready": "{name} language is ready to use (Offline)",
+        "home_lang_missing": "{name} requires a one-time offline model download",
+        "home_btn_download_lang": "Download {name} Offline Model",
+        "speech_lang_bn": "বাংলা",
+        "speech_lang_en": "English",
+        "speech_lang_ar": "العربية",
+        "speech_lang_ur": "اردو",
+        "speech_lang_sub_bn": "Bangla",
+        "speech_lang_sub_en": "English",
+        "speech_lang_sub_ar": "Arabic",
+        "speech_lang_sub_ur": "Urdu",
+        "feat_offline_title": "Works Offline",
+        "feat_offline_sub": "No Internet Needed",
+        "feat_light_title": "Lightweight",
+        "feat_light_sub": "Low Resource",
+        "feat_privacy_title": "Privacy First",
+        "feat_privacy_sub": "Your Data is Safe",
+        "feat_onetime_title": "One-Time Download",
+        "feat_onetime_sub": "Use Forever",
+        "overlay_title": "Voice Typing",
+        "overlay_sub_idle": "(Click to Start / Stop)",
+        "overlay_sub_listening": "Listening... Speak now",
         "overlay_idle": "Ready — Click Start or press {hotkey}",
-        "overlay_listening": "Listening... Speak in Bengali",
+        "overlay_listening": "Listening... Speak now",
         "overlay_loading": "Loading model...",
         "overlay_processing": "Processing...",
         "overlay_btn_start": "Start",
@@ -254,29 +327,30 @@ STRINGS: dict[str, dict[str, str]] = {
         "overlay_tip_encoding": "Toggle Unicode ↔ Bijoy (SutonnyMJ)",
         "mode_unicode": "Unicode",
         "mode_bijoy": "Bijoy (SutonnyMJ)",
-        "notify_started": "Voice typing started. Speak in Bengali.",
+        "notify_started": "Voice typing started.",
         "notify_stopped": "Voice typing stopped.",
-        "notify_loading_whisper": "Loading Whisper model in the background, please wait...",
+        "notify_loading_whisper": "Loading offline Whisper model in the background, please wait...",
         "notify_mode_fast": "Switched speech engine to Fast Mode (Zipformer).",
         "notify_mode_accurate": "Switched speech engine to Accurate Mode (Whisper).",
+        "notify_lang_changed": "Active speech language: {name}",
         "notify_already_running": "App is already running.",
         "err_model_missing_title": "Speech Model Missing",
         "err_model_missing_body": (
-            "Bengali speech model files were not found at:\n{path}\n\n"
-            "Would you like to download the model now? "
-            "(Internet is needed only for this download; afterwards it runs 100% offline.)"
+            "Speech model files were not found at:\n{path}\n\n"
+            "Would you like to download the offline model now? "
+            "(Internet is needed only once; afterwards it runs 100% offline.)"
         ),
         "err_catalog_missing_body": (
-            "Required model is missing: {name} (about {size} MB).\n\n"
-            "Download it now? (Internet is used only for this download.)"
+            "Required offline model is not installed yet: {name} (~{size} MB).\n\n"
+            "Download it now? (One-time download, then works offline forever.)"
         ),
         "err_whisper_missing_body": (
-            "Accurate Mode requires Silero VAD and a Whisper model.\n"
+            "This mode/language requires an offline speech model.\n"
             "Missing: {items}\n\nDownload missing models now?"
         ),
         "btn_download_now": "Download Now",
         "btn_later": "Later",
-        "dlg_dl_title": "Download Model",
+        "dlg_dl_title": "Offline Model Download",
         "dlg_dl_preparing": "Starting download...",
         "dlg_dl_downloading": "Downloading model... {downloaded:.1f} MB / {total:.1f} MB",
         "dlg_dl_downloading_unknown": "Downloading model... {downloaded:.1f} MB",
@@ -285,23 +359,19 @@ STRINGS: dict[str, dict[str, str]] = {
         "dlg_dl_retrying": "Connection interrupted, retrying ({attempt}/3)...",
         "dlg_dl_extracting": "Extracting archive, please wait...",
         "dlg_dl_verifying": "Verifying model files...",
-        "dlg_dl_success": "Model downloaded and verified! The app works completely offline.",
+        "dlg_dl_success": "Model downloaded and verified! You can now use it completely offline.",
         "dlg_dl_no_internet": (
             "No internet connection or unable to reach the server.\n\n"
             "Please check your connection and try again.\nDetails: {detail}"
         ),
         "dlg_dl_err_404": (
             "Model file was not found on the server (HTTP 404).\n"
-            "Please verify the URL in Settings (for Whisper, run the Convert Whisper model workflow first).\n"
+            "Please verify the URL in Language Manager.\n"
             "Details: {detail}"
         ),
         "dlg_dl_err_placeholder_url": (
-            "The Whisper model URL is still set to the placeholder (YOUR_GITHUB_USERNAME/YOUR_REPO_NAME).\n\n"
-            "How to fix:\n"
-            "1) Open your GitHub repository → Actions → 'Convert Whisper model' → click 'Run workflow' once.\n"
-            "2) Reinstall the latest GitHub build OR paste your Release asset URL in 'Model Download URL':\n"
-            "   https://github.com/<username>/<repo>/releases/download/models/whisper-bn-ct2-int8.zip\n\n"
-            "Note: Fast Mode (Zipformer) is already ready to use without Whisper."
+            "The optional custom Bangla Whisper URL still has a placeholder (YOUR_GITHUB_USERNAME/YOUR_REPO_NAME).\n\n"
+            "You can download Multilingual Whisper Base/Small or English Zipformer directly from Language Manager instead."
         ),
         "dlg_dl_err_disk_full": "Insufficient disk space. Free some space and try again.\nDetails: {detail}",
         "dlg_dl_err_corrupt": "Downloaded archive failed checksum or file verification.\nDetails: {detail}",
@@ -311,31 +381,35 @@ STRINGS: dict[str, dict[str, str]] = {
         "err_no_mic_body": "No working input microphone was detected. Please connect a microphone and try again.",
         "err_mic_disconnected": "Microphone was disconnected. Listening stopped.",
         "err_hotkey_title": "Hotkey Registration Failed",
-        "err_hotkey_body": "The hotkey '{hotkey}' is already used by another app. Please choose another hotkey in Settings.",
+        "err_hotkey_body": "The hotkey '{hotkey}' is already used by another app. Please choose another hotkey in Hotkeys.",
         "err_admin_target": (
             "The target window is running as Administrator. Standard apps cannot type into elevated windows. "
-            "Run Bangla Voice Typing as administrator to type into that app."
+            "Run Universal Voice Typing as administrator to type into that app."
         ),
         "err_oom": "Out of memory (RAM). Try reducing CPU threads or switching to Fast Mode.",
         "err_generic": "An error occurred: {detail}",
-        "settings_title": "Settings — Bangla Voice Typing",
+        "settings_title": "Settings — Universal Voice Typing",
         "tab_voice_mode": "Voice & Mode",
         "tab_typing_bijoy": "Typing & Bijoy",
         "tab_models_speed": "Models & Speed",
         "tab_corrections_data": "Corrections & Data",
-        "lbl_language": "Language:",
+        "lbl_language": "UI Language:",
         "lang_bn": "বাংলা",
         "lang_en": "English",
         "lbl_recognition_mode": "Recognition Mode:",
-        "mode_fast_label": "Fast Mode (Live while speaking — sherpa-onnx)",
+        "mode_fast_label": "Fast Mode (Live while speaking — Zipformer)",
         "mode_accurate_label": "Accurate Mode (After each phrase — Whisper + Silero VAD)",
-        "mode_accurate_note": "In Accurate Mode, text is typed after you pause at the end of a phrase, not while speaking.",
+        "mode_accurate_note": "In Accurate Mode (and Arabic / Urdu), text is typed cleanly after a brief pause.",
         "whisper_ram_warning": "Warning: Detected ~{ram:.1f} GB RAM. Large Whisper models may run slowly on PCs with under 8 GB RAM.",
         "lbl_initial_prompt": "Hint Words (initial prompt):",
         "initial_prompt_placeholder": "Example: আসসালামু আলাইকুম ইনশাআল্লাহ",
-        "initial_prompt_note": "Optional (Accurate Mode only): enter example spellings to gently nudge Whisper output.",
+        "initial_prompt_note": "Optional (Whisper mode): enter example words to gently guide spelling.",
         "lbl_hotkey": "Global Hotkey:",
         "lbl_key": "Key:",
+        "hotkey_hint": "Press this global shortcut anywhere in Windows to start or stop voice typing.",
+        "hotkey_apply": "Apply Hotkey",
+        "hotkey_saved": "Global hotkey updated: {hotkey}",
+        "hotkey_presets": "Quick Presets:",
         "lbl_mic": "Microphone:",
         "mic_default": "System Default Microphone",
         "btn_mic_test": "Test Mic",
@@ -343,14 +417,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "mic_test_ok": "Microphone works (peak level: {level}%)",
         "mic_test_quiet": "Microphone opened, but no sound was detected.",
         "mic_test_fail": "Microphone test failed: {detail}",
-        "lbl_output_encoding": "Output Format:",
+        "lbl_output_encoding": "Bangla Output Format:",
         "enc_unicode": "Unicode (Notepad, Word, Chrome, WhatsApp)",
-        "enc_bijoy": "Bijoy Classic / SutonnyMJ (SendInput UTF-16)",
-        "bijoy_notice": "Before typing in Bijoy mode, select the SutonnyMJ font in Word or your target app.",
+        "enc_bijoy": "Bijoy Classic / SutonnyMJ (MS Word)",
+        "bijoy_notice": "Before typing Bangla in Bijoy mode, select the SutonnyMJ font in Word or your target app.",
         "bijoy_font_ok": "SutonnyMJ font is installed on this PC.",
         "bijoy_font_missing": (
             "Warning: 'SutonnyMJ' font was not detected on this PC. Install SutonnyMJ separately "
-            "(not bundled due to font licensing) to view Bijoy output properly."
+            "to view Bijoy output properly in MS Word."
         ),
         "btn_bijoy_test": "Bijoy Test",
         "bijoy_test_countdown": "Click into Word or Notepad (with SutonnyMJ font) within {sec} s...",
@@ -364,8 +438,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "chk_live_word_typing": "Type completed words live while speaking (Fast Mode only)",
         "chk_trailing_space": "Add trailing space after each phrase/word",
         "chk_start_windows": "Start automatically with Windows",
-        "lbl_whisper_model_choice": "Whisper Model (Accurate Mode):",
-        "whisper_none_installed": "No Whisper model installed — download from the catalog below",
+        "lbl_whisper_model_choice": "Whisper Model:",
+        "whisper_none_installed": "No Whisper model installed — download in Language Manager",
         "lbl_model_dir": "Model Folder:",
         "lbl_model_url": "Model Download URL:",
         "btn_download_model": "Download Selected",
@@ -381,12 +455,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "lbl_vad_max_speech": "Max Segment (s):",
         "lbl_whisper_beam": "Beam Size:",
         "lbl_active_engine": "Active Model / Mode:",
-        "models_switch_guide": "Tip: Download models below, and switch between Fast (Zipformer) and Accurate (Whisper) above or from the System Tray menu.",
+        "models_switch_guide": "Download an offline model once and use it forever. Bangla Zipformer is pre-installed; Multilingual Whisper Base/Small enables Arabic & Urdu offline.",
         "cat_col_name": "Model",
         "cat_col_size": "Size",
         "cat_col_status": "Status",
         "cat_col_actions": "Actions",
-        "cat_status_installed": "Installed",
+        "cat_status_installed": "Ready Offline ✓",
         "cat_status_missing": "Not Installed",
         "btn_download_short": "Download",
         "btn_delete_short": "Delete",
@@ -397,7 +471,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "speed_test_result_fast": "Elapsed: {elapsed:.2f}s (audio {dur:.1f}s, RTF {rtf:.2f}x) — fast enough for comfortable use.",
         "speed_test_result_slow": "Elapsed: {elapsed:.2f}s (audio {dur:.1f}s, RTF {rtf:.2f}x) — may feel slow on this CPU; consider Fast Mode.",
         "speed_test_failed": "Speed test failed: {detail}",
-        "corr_note": "Add predictable model misspellings (wrong → right). Applied to finalized Bengali text before display and Bijoy conversion.",
+        "corr_note": "Add predictable model misspellings (wrong → right). Applied to finalized text before display and typing.",
         "corr_col_wrong": "Wrong Output",
         "corr_col_right": "Correct Text",
         "corr_col_enabled": "Enabled",
@@ -406,6 +480,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_delete": "Delete",
         "btn_import": "Import (JSON/CSV)",
         "btn_export": "Export (JSON/CSV)",
+        "btn_open_corrections": "Open Corrections Dictionary",
         "corr_dlg_wrong": "Wrong word or phrase:",
         "corr_dlg_right": "Correct replacement:",
         "corr_dlg_enabled": "Enabled",
@@ -417,7 +492,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "review_title": "Review & Training Samples",
         "review_privacy_note": "Privacy: all audio and text stay strictly on your PC (%APPDATA%\\BanglaVoiceTyping\\dataset).",
         "review_lbl_model_text": "Original model text:",
-        "review_lbl_corrected": "Corrected Bengali text:",
+        "review_lbl_corrected": "Corrected text:",
         "review_btn_play": "Play",
         "review_btn_save": "Save Sample",
         "review_btn_add_correction": "Add as Correction",
@@ -436,15 +511,16 @@ STRINGS: dict[str, dict[str, str]] = {
         "btn_close": "Close",
         "btn_save": "Save",
         "btn_cancel": "Cancel",
-        "about_title": "About — Bangla Voice Typing",
+        "btn_open_appdata": "Open Data Folder",
+        "about_title": "About — Universal Voice Typing",
         "about_body": (
-            "Bangla Voice Typing (v{version})\n\n"
-            "100% offline Bengali voice typing for Windows 10 & 11.\n"
+            "Universal Voice Typing (v{version})\n\n"
+            "Speak • Type • Everywhere — 100% offline multi-language voice typing for Windows 10 & 11.\n"
+            "• Languages: বাংলা (Unicode & Bijoy SutonnyMJ), English, العربية (Arabic), اردو (Urdu)\n"
             "• Fast Mode: sherpa-onnx (CPU Zipformer2 streaming)\n"
-            "• Accurate Mode: Silero VAD + faster-whisper (CPU int8)\n"
-            "• Output: Unicode and Bijoy Classic (SutonnyMJ) converter\n"
-            "• Corrections dictionary & local-only training sample collector\n\n"
-            "Tip: Drag the floating bar anywhere on screen. Click Start or press {hotkey}."
+            "• Multilingual / Accurate Mode: Silero VAD + faster-whisper (CPU int8)\n"
+            "• Privacy First: Zero cloud calls; audio never leaves your PC\n\n"
+            "Tip: Press {hotkey} or click the floating Voice Typing widget anytime."
         ),
     },
 }
@@ -452,7 +528,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
 def tr(lang: str, key: str, **kwargs: object) -> str:
     """Lookup localized UI string with English fallback."""
-    lang_map = STRINGS.get(lang, STRINGS["bn"])
+    lang_map = STRINGS.get(lang, STRINGS["en"])
     template = lang_map.get(key) or STRINGS["en"].get(key, key)
     if kwargs:
         try:

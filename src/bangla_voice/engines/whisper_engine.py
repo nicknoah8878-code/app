@@ -65,11 +65,12 @@ def create_silero_vad(cfg: AppConfig) -> sherpa_onnx.VoiceActivityDetector:
 
 
 def transcribe_whisper_segment(model: WhisperModel, cfg: AppConfig, samples_16k: np.ndarray) -> list[SegmentTranscript]:
-    """Run offline Bengali transcription on a single VAD speech segment."""
+    """Run offline multi-language transcription on a single VAD speech segment."""
     prompt = cfg.whisper_initial_prompt.strip() or None
+    speech_lang = cfg.speech_language if cfg.speech_language in ("bn", "en", "ar", "ur") else "bn"
     segments_iter, _info = model.transcribe(
         samples_16k.astype(np.float32, copy=False),
-        language="bn",
+        language=speech_lang,
         task="transcribe",
         beam_size=int(cfg.whisper_beam_size),
         vad_filter=False,

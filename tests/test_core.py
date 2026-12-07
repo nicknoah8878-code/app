@@ -56,6 +56,7 @@ class _RangeHTTPHandler(http.server.BaseHTTPRequestHandler):
     """Local mock HTTP server supporting Range resume & SHA-256 download tests."""
 
     payload: bytes = b""
+    files_by_path: dict[str, bytes] = {}
     fail_first_full: bool = False
     request_count: int = 0
 
@@ -64,7 +65,7 @@ class _RangeHTTPHandler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         type(self).request_count += 1
-        data = self.payload
+        data = self.files_by_path.get(self.path, self.payload)
         range_hdr = self.headers.get("Range")
         if range_hdr and range_hdr.startswith("bytes="):
             start = int(range_hdr.split("=", 1)[1].split("-", 1)[0])
@@ -116,6 +117,7 @@ class CoreTests(unittest.TestCase):
             "src/bangla_voice/hotkey.py",
             "src/bangla_voice/config.py",
             "src/bangla_voice/model_manager.py",
+            "src/bangla_voice/ui_main.py",
             "src/bangla_voice/ui_overlay.py",
             "src/bangla_voice/ui_review.py",
             "src/bangla_voice/ui_settings.py",
@@ -218,9 +220,15 @@ class CoreTests(unittest.TestCase):
         entries = load_catalog(ROOT / "models_catalog.json")
         by_id = {e.id: e for e in entries}
         self.assertIn("sherpa-bn-streaming", by_id)
+        self.assertIn("sherpa-en-streaming", by_id)
         self.assertIn("silero-vad", by_id)
+        self.assertIn("whisper-multilingual-base", by_id)
+        self.assertIn("whisper-multilingual-small", by_id)
         self.assertIn("whisper-bn-turbo-ct2-int8", by_id)
         self.assertEqual(by_id["silero-vad"].archive, "file")
+        self.assertEqual(by_id["whisper-multilingual-base"].archive, "hf_files")
+        self.assertIn("ar", by_id["whisper-multilingual-base"].languages)
+        self.assertIn("ur", by_id["whisper-multilingual-base"].languages)
         self.assertEqual(by_id["whisper-bn-turbo-ct2-int8"].requires_ram_gb, 8)
         self.assertIn(["vocabulary.json", "vocabulary.txt"], by_id["whisper-bn-turbo-ct2-int8"].required_any_of)
 
@@ -460,11 +468,11 @@ class CoreTests(unittest.TestCase):
             with self.assertRaises(ModelDownloadError) as ctx:
                 download_with_resume(placeholder_url, tmp_path / "m.zip.part")
             self.assertEqual(ctx.exception.category, "placeholder_url")
-            self.assertIn("Convert Whisper model", format_download_error_message("en", "placeholder_url", placeholder_url))
-            self.assertIn("Convert Whisper model", format_download_error_message("bn", "placeholder_url", placeholder_url))
+            self.assertIn("Language Manager", format_download_error_message("en", "placeholder_url", placeholder_url))
+            self.assertIn("ভাষা ম্যানেজার", format_download_error_message("bn", "placeholder_url", placeholder_url))
 
             # Existing AppData catalog with placeholder URL gets upgraded from bundled real URL,
-            # while custom user URLs stay untouched.
+            # custom user URLs stay untouched, and newly introduced bundled entries get appended.
             appdata_cat = tmp_path / "appdata_catalog.json"
             bundled_cat = tmp_path / "bundled_catalog.json"
             appdata_cat.write_text(
@@ -486,6 +494,7 @@ class CoreTests(unittest.TestCase):
                         "models": [
                             {"id": "whisper-bn-turbo-ct2-int8", "url": real_url},
                             {"id": "sherpa-bn-streaming", "url": "https://github.com/k2-fsa/sherpa-onnx/releases/x.tar.bz2"},
+                            {"id": "sherpa-en-streaming", "url": "https://github.com/k2-fsa/sherpa-onnx/releases/en.tar.bz2"},
                         ],
                     }
                 ),
@@ -496,6 +505,74 @@ class CoreTests(unittest.TestCase):
             by_id = {m["id"]: m["url"] for m in synced["models"]}
             self.assertEqual(by_id["whisper-bn-turbo-ct2-int8"], real_url)
             self.assertEqual(by_id["sherpa-bn-streaming"], "https://custom.example/sherpa.tar.bz2")
+            self.assertEqual(by_id["sherpa-en-streaming"], "https://github.com/k2-fsa/sherpa-onnx/releases/en.tar.bz2")
+
+    def test_multilanguage_config_resolution_and_hf_files_download(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            old_appdata = os.environ.get("APPDATA")
+            os.environ["APPDATA"] = tmp
+            try:
+                cfg = AppConfig()
+                self.assertEqual(cfg.effective_engine_for_speech("bn"), "sherpa")
+                self.assertEqual(cfg.effective_engine_for_speech("en"), "sherpa")
+                self.assertEqual(cfg.effective_engine_for_speech("ar"), "whisper")
+                self.assertEqual(cfg.effective_engine_for_speech("ur"), "whisper")
+
+                # Without models installed, ar/ur require silero-vad + whisper-multilingual-base
+                missing_ar = cfg.missing_requirements_for_speech("ar")
+                self.assertEqual(missing_ar, ["silero-vad", "whisper-multilingual-base"])
+                self.assertFalse(cfg.is_speech_language_ready("ar"))
+                self.assertEqual(cfg.missing_requirements_for_speech("en"), ["sherpa-en-streaming"])
+
+                # Populate English sherpa folder inside AppData -> English becomes ready
+                en_dir = tmp_path / "BanglaVoiceTyping" / "models" / "sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06"
+                en_dir.mkdir(parents=True, exist_ok=True)
+                for fname in ("encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt"):
+                    (en_dir / fname).write_bytes(b"ok")
+                self.assertTrue(cfg.is_speech_language_ready("en"))
+                self.assertEqual(cfg.resolved_model_dir_for_language("en"), en_dir)
+
+                # Test hf_files multi-file download + install
+                vad_dir = tmp_path / "BanglaVoiceTyping" / "models" / "silero-vad"
+                vad_dir.mkdir(parents=True, exist_ok=True)
+                (vad_dir / "silero_vad.onnx").write_bytes(b"vad")
+
+                _RangeHTTPHandler.files_by_path = {
+                    "/hf/config.json": b'{"model_type":"whisper"}',
+                    "/hf/model.bin": b"CT2BIN" * 200,
+                    "/hf/tokenizer.json": b"{}",
+                    "/hf/vocabulary.txt": b"a\nb\n",
+                }
+                server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _RangeHTTPHandler)
+                port = server.server_address[1]
+                t = threading.Thread(target=server.serve_forever, daemon=True)
+                t.start()
+                try:
+                    entry = CatalogEntry(
+                        id="whisper-multilingual-base",
+                        name_bn="Multilingual",
+                        description_bn="",
+                        engine="whisper",
+                        languages=["ar", "ur", "en", "bn"],
+                        url=f"http://127.0.0.1:{port}/hf",
+                        archive="hf_files",
+                        folder_name="whisper-multilingual-base",
+                        required_files=["config.json", "model.bin", "tokenizer.json", "vocabulary.txt"],
+                    )
+                    installed = install_catalog_entry(entry, models_root=tmp_path / "BanglaVoiceTyping" / "models")
+                    self.assertTrue((installed / "model.bin").is_file())
+                    self.assertTrue(cfg.is_speech_language_ready("ar"))
+                    self.assertTrue(cfg.is_speech_language_ready("ur"))
+                finally:
+                    _RangeHTTPHandler.files_by_path = {}
+                    server.shutdown()
+                    server.server_close()
+            finally:
+                if old_appdata is None:
+                    os.environ.pop("APPDATA", None)
+                else:
+                    os.environ["APPDATA"] = old_appdata
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Main Qt application: single-instance, always-on floating bar, tray icon, dual ASR engines, corrections, and sample collector."""
+"""Main Qt application: single-instance, MainWindow hub, floating mini widget, tray menu, multi-language ASR, Bijoy, and sample collector."""
 
 from __future__ import annotations
 
@@ -7,15 +7,16 @@ import sys
 from typing import Any, Optional
 
 from PySide6.QtCore import QObject, QTimer, Qt
-from PySide6.QtGui import QAction, QColor, QFont, QFontDatabase, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QAction, QActionGroup, QColor, QFont, QFontDatabase, QIcon, QPainter, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
-from bangla_voice import __version__
+from bangla_voice import __app_name__, __version__
 from bangla_voice.audio import resolve_device_index
 from bangla_voice.bijoy_converter import is_sutonny_mj_installed
 from bangla_voice.config import (
     AppConfig,
+    SUPPORTED_SPEECH_LANGUAGES,
     get_installed_ram_gb,
     load_config,
     resolve_resource_path,
@@ -37,9 +38,9 @@ from bangla_voice.model_manager import (
 from bangla_voice.sample_collector import SampleCollector
 from bangla_voice.strings_bn import tr
 from bangla_voice.typer import TextTyper
+from bangla_voice.ui_main import MainWindow
 from bangla_voice.ui_overlay import FloatingOverlay
 from bangla_voice.ui_review import ReviewDialog
-from bangla_voice.ui_settings import SettingsDialog
 
 SINGLE_INSTANCE_NAME = "BanglaVoiceTyping_SingleInstance_v1"
 logger = logging.getLogger(__name__)
@@ -58,7 +59,7 @@ def _load_bundled_bengali_font(app: QApplication) -> None:
                         app.setFont(QFont(families[0], 10))
                         logger.info("Loaded bundled font: %s (%s)", font_file.name, families[0])
                         return
-    for fallback in ("Nirmala UI", "Vrinda", "Segoe UI"):
+    for fallback in ("Segoe UI", "Nirmala UI", "Vrinda"):
         if fallback in QFontDatabase.families():
             app.setFont(QFont(fallback, 10))
             return
@@ -78,7 +79,7 @@ def _make_tray_icon(listening: bool) -> QIcon:
     painter = QPainter(pix)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor(220, 38, 38) if listening else QColor(107, 114, 128))
+    painter.setBrush(QColor(220, 38, 38) if listening else QColor(29, 122, 252))
     painter.drawEllipse(2, 2, 28, 28)
     painter.setBrush(QColor(255, 255, 255))
     painter.drawRoundedRect(12, 7, 8, 12, 4, 4)
@@ -89,17 +90,18 @@ def _make_tray_icon(listening: bool) -> QIcon:
 
 
 class BanglaVoiceApp(QObject):
-    """Coordinates overlay, system tray, hotkey, dual ASR engines, corrections, sample saving, and typing."""
+    """Coordinates main window, mini floating widget, tray menu, hotkey, multi-language ASR, and typing."""
 
     def __init__(self, app: QApplication, cfg: AppConfig) -> None:
         super().__init__()
         self._app = app
         self._cfg = cfg
         self._listening = False
+        self._engine_state = "idle"
         self._worker: Optional[SpeechEngineWorker] = None
 
         self._cached_sherpa: Optional[object] = None
-        self._cached_sherpa_sig: Optional[tuple[str, int, float, float, float]] = None
+        self._cached_sherpa_sig: Optional[tuple[str, str, int, float, float, float]] = None
         self._cached_whisper: Optional[object] = None
         self._cached_whisper_sig: Optional[tuple[str, int]] = None
 
@@ -110,9 +112,28 @@ class BanglaVoiceApp(QObject):
         self._icon_idle = _make_tray_icon(listening=False)
         self._icon_listening = _make_tray_icon(listening=True)
 
+        self._typer = TextTyper(self)
+        self._typer.admin_required.connect(self._on_admin_required)
+        self._typer.typing_failed.connect(self._on_typing_failed)
+
+        # System Tray Menu matching reference design
         self._tray = QSystemTrayIcon(self._icon_idle, self)
         self._menu = QMenu()
-        self._act_toggle = QAction(self)
+        self._act_start = QAction(self)
+        self._act_stop = QAction(self)
+        self._lang_menu = QMenu(self._menu)
+        self._lang_group = QActionGroup(self)
+        self._lang_group.setExclusive(True)
+        self._lang_actions: dict[str, QAction] = {}
+        for code in SUPPORTED_SPEECH_LANGUAGES:
+            act = QAction(self)
+            act.setCheckable(True)
+            act.triggered.connect(lambda _=False, c=code: self.select_speech_language(c))
+            self._lang_group.addAction(act)
+            self._lang_menu.addAction(act)
+            self._lang_actions[code] = act
+
+        self._act_show_main = QAction(self)
         self._act_show_bar = QAction(self)
         self._act_encoding = QAction(self)
         self._act_switch_mode = QAction(self)
@@ -121,7 +142,9 @@ class BanglaVoiceApp(QObject):
         self._act_about = QAction(self)
         self._act_quit = QAction(self)
 
-        self._act_toggle.triggered.connect(self.toggle_listening)
+        self._act_start.triggered.connect(self.start_listening)
+        self._act_stop.triggered.connect(self.stop_listening)
+        self._act_show_main.triggered.connect(lambda: self.open_main_window(0))
         self._act_show_bar.triggered.connect(self.toggle_floating_bar)
         self._act_encoding.triggered.connect(self.toggle_output_encoding)
         self._act_switch_mode.triggered.connect(self.toggle_recognition_mode)
@@ -130,7 +153,11 @@ class BanglaVoiceApp(QObject):
         self._act_about.triggered.connect(self.show_about)
         self._act_quit.triggered.connect(self.quit_app)
 
-        self._menu.addAction(self._act_toggle)
+        self._menu.addAction(self._act_start)
+        self._menu.addAction(self._act_stop)
+        self._menu.addMenu(self._lang_menu)
+        self._menu.addSeparator()
+        self._menu.addAction(self._act_show_main)
         self._menu.addAction(self._act_show_bar)
         self._menu.addAction(self._act_encoding)
         self._menu.addAction(self._act_switch_mode)
@@ -138,16 +165,17 @@ class BanglaVoiceApp(QObject):
         self._menu.addSeparator()
         self._menu.addAction(self._act_settings)
         self._menu.addAction(self._act_about)
-        self._menu.addSeparator()
         self._menu.addAction(self._act_quit)
 
         self._tray.setContextMenu(self._menu)
         self._tray.activated.connect(self._on_tray_activated)
 
+        # Floating Mini Widget (top-right draggable non-activating card)
         self._overlay = FloatingOverlay(
             language=self._cfg.language,
             hotkey=self._cfg.hotkey,
             output_encoding=self._cfg.output_encoding,
+            speech_language=self._cfg.speech_language,
             saved_x=self._cfg.overlay_x,
             saved_y=self._cfg.overlay_y,
         )
@@ -155,11 +183,25 @@ class BanglaVoiceApp(QObject):
         self._overlay.encoding_toggled.connect(self.toggle_output_encoding)
         self._overlay.settings_clicked.connect(self.open_settings)
         self._overlay.hide_clicked.connect(self.hide_floating_bar)
+        self._overlay.open_main_clicked.connect(lambda: self.open_main_window(0))
         self._overlay.position_changed.connect(self._on_overlay_moved)
 
-        self._typer = TextTyper(self)
-        self._typer.admin_required.connect(self._on_admin_required)
-        self._typer.typing_failed.connect(self._on_typing_failed)
+        # Main Desktop Window
+        self._main_window = MainWindow(
+            cfg=self._cfg,
+            corrections=self._corrections,
+            collector=self._collector,
+            typer=self._typer,
+            cached_sherpa=self._cached_sherpa,
+            cached_whisper=self._cached_whisper,
+        )
+        self._main_window.toggle_listening_requested.connect(self.toggle_listening)
+        self._main_window.speech_language_selected.connect(self.select_speech_language)
+        self._main_window.output_encoding_toggled.connect(self.toggle_output_encoding)
+        self._main_window.config_updated.connect(self._on_main_config_updated)
+        self._main_window.hotkey_apply_requested.connect(self._on_main_hotkey_apply)
+        self._main_window.open_review_requested.connect(self.open_review)
+        self._main_window.quit_requested.connect(self.quit_app)
 
         self._hotkey = GlobalHotkey(self._app, self)
         self._hotkey.triggered.connect(self.toggle_listening)
@@ -167,6 +209,8 @@ class BanglaVoiceApp(QObject):
         self._refresh_ui_texts()
         self._tray.show()
         self._overlay.show()
+        if self._cfg.show_main_on_startup:
+            self._main_window.show()
 
         ok, err = self._hotkey.register(self._cfg.hotkey)
         if not ok:
@@ -176,38 +220,28 @@ class BanglaVoiceApp(QObject):
             )
             logger.warning("Initial hotkey registration failed: %s", err)
 
-        if self._cfg.recognition_mode == "fast" and self._cfg.missing_model_files():
-            QTimer.singleShot(250, self._offer_fast_model_download)
-        elif self._cfg.recognition_mode == "accurate" and self._cfg.missing_whisper_mode_requirements():
-            QTimer.singleShot(250, self._offer_accurate_model_downloads)
+        if self._cfg.missing_requirements_for_speech():
+            QTimer.singleShot(350, self._ensure_requirements_for_speech)
 
-    def _offer_fast_model_download(self) -> bool:
-        try:
-            catalog = load_catalog()
-            entry = next((e for e in catalog if e.id == "sherpa-bn-streaming"), None)
-        except Exception:
-            entry = None
-
-        downloaded_dir = (
-            prompt_and_download_entry(entry, self._cfg.language)
-            if entry is not None
-            else prompt_and_download_model(self._cfg)
-        )
-        if downloaded_dir:
-            self._cfg.model_dir = downloaded_dir
-            save_config(self._cfg)
-            self._cached_sherpa = None
-            self._cached_sherpa_sig = None
-            return True
-        return False
-
-    def _offer_accurate_model_downloads(self) -> bool:
-        missing_ids = self._cfg.missing_whisper_mode_requirements()
+    def _ensure_requirements_for_speech(self, speech_lang: Optional[str] = None) -> bool:
+        target_lang = speech_lang or self._cfg.speech_language
+        missing_ids = self._cfg.missing_requirements_for_speech(target_lang)
         if not missing_ids:
             return True
+
         try:
             catalog = load_catalog()
         except Exception as exc:
+            if target_lang == "bn" and self._cfg.effective_engine_for_speech("bn") == "sherpa":
+                downloaded_dir = prompt_and_download_model(self._cfg)
+                if downloaded_dir:
+                    self._cfg.model_dir = downloaded_dir
+                    save_config(self._cfg)
+                    self._cached_sherpa = None
+                    self._cached_sherpa_sig = None
+                    self._refresh_ui_texts()
+                    return True
+                return False
             self._notify_error(tr(self._lang_code, "app_title"), str(exc))
             return False
 
@@ -222,7 +256,7 @@ class BanglaVoiceApp(QObject):
             entry = next((e for e in catalog if e.id == req_id), None)
             if entry is None:
                 continue
-            note = ram_note if entry.engine == "whisper" else ""
+            note = ram_note if (entry.engine == "whisper" and entry.requires_ram_gb >= 8) else ""
             installed = prompt_and_download_entry(entry, self._lang_code, extra_note=note)
             if not installed:
                 return False
@@ -233,38 +267,63 @@ class BanglaVoiceApp(QObject):
                 self._cfg.whisper_model_dir = installed
                 self._cached_whisper = None
                 self._cached_whisper_sig = None
+            elif entry.engine == "sherpa":
+                if entry.id == "sherpa-bn-streaming":
+                    self._cfg.model_dir = installed
+                self._cached_sherpa = None
+                self._cached_sherpa_sig = None
             save_config(self._cfg)
-        return not bool(self._cfg.missing_whisper_mode_requirements())
+
+        self._refresh_ui_texts()
+        return not bool(self._cfg.missing_requirements_for_speech(target_lang))
 
     @property
     def _lang_code(self) -> str:
         return self._cfg.language
 
-    def _sherpa_signature(self) -> tuple[str, int, float, float, float]:
+    def _sherpa_signature(self, cfg: Optional[AppConfig] = None) -> tuple[str, str, int, float, float, float]:
+        c = cfg or self._cfg
         return (
-            str(self._cfg.resolved_model_dir()),
-            self._cfg.effective_num_threads(),
-            self._cfg.rule1_min_trailing_silence,
-            self._cfg.rule2_min_trailing_silence,
-            self._cfg.rule3_min_utterance_length,
+            c.speech_language,
+            str(c.resolved_model_dir()),
+            c.effective_num_threads(),
+            c.rule1_min_trailing_silence,
+            c.rule2_min_trailing_silence,
+            c.rule3_min_utterance_length,
         )
 
-    def _whisper_signature(self) -> tuple[str, int]:
+    def _whisper_signature(self, cfg: Optional[AppConfig] = None) -> tuple[str, int]:
+        c = cfg or self._cfg
         return (
-            str(self._cfg.resolved_whisper_model_dir()),
-            self._cfg.effective_num_threads(),
+            str(c.resolved_whisper_model_dir()),
+            c.effective_num_threads(),
         )
 
     def _refresh_ui_texts(self) -> None:
         lang = self._cfg.language
         hk = self._cfg.hotkey
-        self._act_toggle.setText(tr(lang, "menu_stop" if self._listening else "menu_start", hotkey=hk))
+        slang = self._cfg.speech_language
+
+        self._act_start.setText(tr(lang, "menu_start"))
+        self._act_start.setEnabled(not self._listening)
+        self._act_stop.setText(tr(lang, "menu_stop"))
+        self._act_stop.setEnabled(self._listening)
+
+        self._lang_menu.setTitle(tr(lang, "menu_select_language"))
+        for code, act in self._lang_actions.items():
+            native = tr(lang, f"speech_lang_{code}")
+            sub = tr(lang, f"speech_lang_sub_{code}")
+            act.setText(f"{native} ({sub})" if native != sub else native)
+            act.setChecked(code == slang)
+
+        self._act_show_main.setText(tr(lang, "menu_show_main"))
         self._act_show_bar.setText(
             tr(lang, "menu_hide_bar" if self._overlay.isVisible() else "menu_show_bar")
         )
         self._act_encoding.setText(
             tr(lang, "menu_encoding_bijoy" if self._cfg.output_encoding == "bijoy" else "menu_encoding_unicode")
         )
+        self._act_encoding.setVisible(slang == "bn")
         self._act_switch_mode.setText(
             tr(lang, "menu_mode_accurate" if self._cfg.recognition_mode == "accurate" else "menu_mode_fast")
         )
@@ -272,14 +331,23 @@ class BanglaVoiceApp(QObject):
         self._act_settings.setText(tr(lang, "menu_settings"))
         self._act_about.setText(tr(lang, "menu_about"))
         self._act_quit.setText(tr(lang, "menu_quit"))
+
         self._tray.setIcon(self._icon_listening if self._listening else self._icon_idle)
         self._tray.setToolTip(tr(lang, "tray_listening" if self._listening else "tray_idle", hotkey=hk))
-        self._overlay.set_config_state(lang, hk, self._cfg.output_encoding)
+        self._overlay.set_config_state(lang, hk, self._cfg.output_encoding, speech_language=slang)
+        self._main_window.refresh_state(self._cfg, self._listening, self._engine_state)
 
     def _on_overlay_moved(self, x: int, y: int) -> None:
         self._cfg.overlay_x = x
         self._cfg.overlay_y = y
         save_config(self._cfg)
+
+    def open_main_window(self, page_index: Optional[int] = None) -> None:
+        if page_index is not None:
+            self._main_window.set_active_page(page_index)
+        self._main_window.showNormal()
+        self._main_window.raise_()
+        self._main_window.activateWindow()
 
     def show_floating_bar(self) -> None:
         self._overlay.show()
@@ -295,6 +363,21 @@ class BanglaVoiceApp(QObject):
         else:
             self._overlay.show()
         self._refresh_ui_texts()
+
+    def select_speech_language(self, speech_lang: str) -> None:
+        if speech_lang not in SUPPORTED_SPEECH_LANGUAGES:
+            return
+        if self._listening:
+            self.stop_listening()
+            if self._worker is not None:
+                self._worker.wait(2000)
+
+        self._cfg.speech_language = speech_lang
+        save_config(self._cfg)
+        self._refresh_ui_texts()
+
+        if self._cfg.missing_requirements_for_speech(speech_lang):
+            self._ensure_requirements_for_speech(speech_lang)
 
     def toggle_output_encoding(self) -> None:
         self._cfg.output_encoding = "bijoy" if self._cfg.output_encoding == "unicode" else "unicode"
@@ -313,14 +396,9 @@ class BanglaVoiceApp(QObject):
                 self._worker.wait(2000)
 
         target = "accurate" if self._cfg.recognition_mode != "accurate" else "fast"
-        if target == "accurate" and self._cfg.missing_whisper_mode_requirements():
-            if not self._offer_accurate_model_downloads():
-                return
-        elif target == "fast" and self._cfg.missing_model_files():
-            if not self._offer_fast_model_download() or self._cfg.missing_model_files():
-                return
-
         self._cfg.recognition_mode = target
+        if self._cfg.missing_requirements_for_speech():
+            self._ensure_requirements_for_speech()
         save_config(self._cfg)
         self._refresh_ui_texts()
         self._tray.showMessage(
@@ -333,14 +411,51 @@ class BanglaVoiceApp(QObject):
             2500,
         )
 
+    def _on_main_config_updated(self, new_cfg: AppConfig) -> None:
+        if new_cfg.start_with_windows != self._cfg.start_with_windows:
+            ok_reg, reg_err = set_start_with_windows(new_cfg.start_with_windows)
+            if not ok_reg:
+                logger.warning("Failed to update Windows startup entry: %s", reg_err)
+
+        if self._sherpa_signature() != self._sherpa_signature(new_cfg):
+            self._cached_sherpa = None
+            self._cached_sherpa_sig = None
+
+        if self._whisper_signature() != self._whisper_signature(new_cfg):
+            self._cached_whisper = None
+            self._cached_whisper_sig = None
+
+        self._cfg = new_cfg
+        self._collector.set_enabled(self._cfg.save_training_samples)
+        save_config(self._cfg)
+        self._main_window.set_cached_models(self._cached_sherpa, self._cached_whisper)
+        self._refresh_ui_texts()
+
+    def _on_main_hotkey_apply(self, hotkey_str: str) -> None:
+        if hotkey_str == self._cfg.hotkey:
+            return
+        ok, _ = self._hotkey.register(hotkey_str)
+        if not ok:
+            QMessageBox.warning(
+                self._main_window,
+                tr(self._cfg.language, "err_hotkey_title"),
+                tr(self._cfg.language, "err_hotkey_body", hotkey=hotkey_str),
+            )
+            self._hotkey.register(self._cfg.hotkey)
+            return
+        self._cfg.hotkey = hotkey_str
+        save_config(self._cfg)
+        self._refresh_ui_texts()
+
     def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason in (
             QSystemTrayIcon.ActivationReason.Trigger,
             QSystemTrayIcon.ActivationReason.DoubleClick,
         ):
-            self.show_floating_bar()
+            self.open_main_window(0)
 
     def notify_already_running(self) -> None:
+        self.open_main_window(0)
         self.show_floating_bar()
         self._tray.showMessage(
             tr(self._cfg.language, "app_title"),
@@ -362,18 +477,13 @@ class BanglaVoiceApp(QObject):
         if self._listening:
             return
 
-        if self._cfg.recognition_mode == "accurate":
-            if self._cfg.missing_whisper_mode_requirements():
-                if not self._offer_accurate_model_downloads():
-                    return
-        else:
-            if self._cfg.missing_model_files():
-                if not self._offer_fast_model_download() or self._cfg.missing_model_files():
-                    return
+        if not self._ensure_requirements_for_speech():
+            return
 
+        engine_kind = self._cfg.effective_engine_for_speech()
         device_idx = resolve_device_index(self._cfg.mic_device_index, self._cfg.mic_device_name)
 
-        if self._cfg.recognition_mode == "accurate":
+        if engine_kind == "whisper":
             worker: SpeechEngineWorker = WhisperEngine(self._cfg, device_index=device_idx)
             wsig = self._whisper_signature()
             if self._cached_whisper is not None and self._cached_whisper_sig == wsig:
@@ -393,8 +503,8 @@ class BanglaVoiceApp(QObject):
 
         worker.model_loaded.connect(self._on_model_loaded)
         worker.partial_text.connect(self._on_partial_text)
-        worker.audio_level.connect(self._overlay.set_audio_level)
-        worker.state_changed.connect(self._overlay.set_engine_state)
+        worker.audio_level.connect(self._on_audio_level)
+        worker.state_changed.connect(self._on_engine_state_changed)
         worker.final_text.connect(self._on_final_text)
         worker.utterance_audio_ready.connect(self._on_utterance_audio_ready)
         worker.error_occurred.connect(self._on_worker_error)
@@ -402,6 +512,7 @@ class BanglaVoiceApp(QObject):
 
         self._worker = worker
         self._listening = True
+        self._engine_state = "loading"
         self._overlay.set_loading()
         self._overlay.show()
         self._refresh_ui_texts()
@@ -411,10 +522,23 @@ class BanglaVoiceApp(QObject):
         if not self._listening:
             return
         self._listening = False
+        self._engine_state = "idle"
         if self._worker is not None:
             self._worker.request_stop()
         self._overlay.set_idle()
+        self._main_window.set_preview_text("")
         self._refresh_ui_texts()
+
+    def _on_audio_level(self, level: float) -> None:
+        self._overlay.set_audio_level(level)
+        self._main_window.set_audio_level(level)
+
+    def _on_engine_state_changed(self, state: str) -> None:
+        if not self._listening and state != "idle":
+            return
+        self._engine_state = state
+        self._overlay.set_engine_state(state)
+        self._main_window.refresh_state(self._cfg, self._listening, self._engine_state)
 
     def _on_model_loaded(self) -> None:
         if isinstance(self._worker, SherpaEngine) and self._worker.recognizer is not None:
@@ -423,45 +547,54 @@ class BanglaVoiceApp(QObject):
         elif isinstance(self._worker, WhisperEngine) and self._worker.whisper_model is not None:
             self._cached_whisper = self._worker.whisper_model
             self._cached_whisper_sig = self._whisper_signature()
+        self._main_window.set_cached_models(self._cached_sherpa, self._cached_whisper)
         if self._listening:
+            self._engine_state = "listening"
             self._overlay.set_engine_state("listening")
+            self._main_window.refresh_state(self._cfg, self._listening, self._engine_state)
 
     def _on_partial_text(self, raw_unicode_text: str) -> None:
         if raw_unicode_text:
-            self._overlay.set_partial_text(self._corrections.apply(raw_unicode_text))
+            corrected = (
+                self._corrections.apply(raw_unicode_text)
+                if self._cfg.speech_language == "bn"
+                else raw_unicode_text
+            )
+            self._overlay.set_partial_text(corrected)
+            self._main_window.set_preview_text(corrected)
         else:
             self._overlay.set_partial_text("")
+            self._main_window.set_preview_text("")
 
     def _on_utterance_audio_ready(self, samples_16k: Any, raw_unicode_text: str) -> None:
-        # Capture raw model output + 16 kHz audio in rolling 50-item buffer if opt-in ON
         self._collector.record_phrase(samples_16k, raw_unicode_text)
 
     def _on_final_text(self, raw_unicode_text: str) -> None:
-        # Pipeline order:
-        # 1. Apply corrections dictionary on Unicode Bengali
-        corrected_unicode = self._corrections.apply(raw_unicode_text)
+        if self._cfg.speech_language == "bn":
+            corrected_unicode = self._corrections.apply(raw_unicode_text)
+            encoding = self._cfg.output_encoding
+        else:
+            corrected_unicode = raw_unicode_text.strip()
+            encoding = "unicode"
+
         if not corrected_unicode:
             return
-        # 2. Show readable Unicode Bengali on the floating bar (even in Bijoy mode)
+
         self._overlay.set_final_text(corrected_unicode)
-        # 3. Convert to Bijoy (only if Bijoy output is selected) + SendInput UTF-16
+        self._main_window.set_preview_text(corrected_unicode)
         self._typer.type_text(
             corrected_unicode,
             method=self._cfg.typing_method,
             trailing_space=self._cfg.trailing_space,
-            output_encoding=self._cfg.output_encoding,
+            output_encoding=encoding,
         )
 
     def _on_worker_error(self, code: str, detail: str) -> None:
         lang = self._cfg.language
         title = tr(lang, "app_title")
-        if code == "MODEL_MISSING":
+        if code in ("MODEL_MISSING", "WHISPER_MODEL_MISSING"):
             self.stop_listening()
-            self._offer_fast_model_download()
-            return
-        if code == "WHISPER_MODEL_MISSING":
-            self.stop_listening()
-            self._offer_accurate_model_downloads()
+            self._ensure_requirements_for_speech()
             return
         if code == "NO_MICROPHONE":
             title = tr(lang, "err_no_mic_title")
@@ -477,6 +610,7 @@ class BanglaVoiceApp(QObject):
 
     def _on_worker_finished(self) -> None:
         self._listening = False
+        self._engine_state = "idle"
         self._overlay.set_idle()
         self._refresh_ui_texts()
         if self._worker is not None:
@@ -504,71 +638,10 @@ class BanglaVoiceApp(QObject):
         dlg.exec()
 
     def open_settings(self) -> None:
-        was_listening = self._listening
-        if was_listening:
-            self.stop_listening()
-            if self._worker is not None:
-                self._worker.wait(2000)
-
-        dlg = SettingsDialog(
-            cfg=self._cfg,
-            corrections=self._corrections,
-            collector=self._collector,
-            typer=self._typer,
-            cached_sherpa=self._cached_sherpa,
-            cached_whisper=self._cached_whisper,
-        )
-        if dlg.exec() == SettingsDialog.DialogCode.Accepted:
-            new_cfg = dlg.updated_config()
-            if new_cfg.hotkey != self._cfg.hotkey:
-                ok, _ = self._hotkey.register(new_cfg.hotkey)
-                if not ok:
-                    QMessageBox.warning(
-                        None,
-                        tr(new_cfg.language, "err_hotkey_title"),
-                        tr(new_cfg.language, "err_hotkey_body", hotkey=new_cfg.hotkey),
-                    )
-                    new_cfg.hotkey = self._cfg.hotkey
-                    self._hotkey.register(self._cfg.hotkey)
-
-            if new_cfg.start_with_windows != self._cfg.start_with_windows:
-                ok_reg, reg_err = set_start_with_windows(new_cfg.start_with_windows)
-                if not ok_reg:
-                    logger.warning("Failed to update Windows startup entry: %s", reg_err)
-
-            if self._sherpa_signature() != (
-                str(new_cfg.resolved_model_dir()),
-                new_cfg.effective_num_threads(),
-                new_cfg.rule1_min_trailing_silence,
-                new_cfg.rule2_min_trailing_silence,
-                new_cfg.rule3_min_utterance_length,
-            ):
-                self._cached_sherpa = None
-                self._cached_sherpa_sig = None
-
-            if self._whisper_signature() != (
-                str(new_cfg.resolved_whisper_model_dir()),
-                new_cfg.effective_num_threads(),
-            ):
-                self._cached_whisper = None
-                self._cached_whisper_sig = None
-
-            self._cfg = new_cfg
-            self._collector.set_enabled(self._cfg.save_training_samples)
-            save_config(self._cfg)
-            self._refresh_ui_texts()
+        self.open_main_window(2)
 
     def show_about(self) -> None:
-        QMessageBox.information(
-            None,
-            tr(self._cfg.language, "about_title"),
-            tr(
-                self._cfg.language,
-                "about_body",
-                version=__version__,
-                hotkey=self._cfg.hotkey,
-            ),
-        )
+        self.open_main_window(4)
 
     def quit_app(self) -> None:
         self.stop_listening()
@@ -576,6 +649,8 @@ class BanglaVoiceApp(QObject):
             self._worker.wait(2500)
         self._collector.flush(timeout=3.0)
         self._hotkey.cleanup()
+        self._main_window.hide()
+        self._main_window.deleteLater()
         self._overlay.close()
         self._tray.hide()
         self._app.quit()
@@ -585,7 +660,7 @@ def _install_global_exception_hook(controller: BanglaVoiceApp) -> None:
     def _excepthook(exc_type: type[BaseException], exc_value: BaseException, exc_tb: object) -> None:
         logger.critical("Unhandled exception", exc_info=(exc_type, exc_value, exc_tb))
         try:
-            controller._notify_error("Bangla Voice Typing", str(exc_value))
+            controller._notify_error(__app_name__, str(exc_value))
         except Exception:
             pass
 

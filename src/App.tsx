@@ -44,7 +44,7 @@ const STEPS_BN = [
   {
     step: '৩',
     title: 'Actions থেকে ছোট ও দ্রুত ইনস্টলার নিন',
-    body: 'GitHub Actions-এ Build Windows App শেষ হলে Artifacts থেকে BanglaVoiceTyping-Setup.exe নামিয়ে ইনস্টল করুন। হালকা Zipformer ও Silero VAD মডেল অ্যাপের ভেতরেই সেভ হয়ে আসবে (বড় Whisper মডেল ছাড়াই ছোট সাইজে তৈরি হবে)।',
+    body: 'GitHub Actions-এ Build Windows App শেষ হলে BanglaVoiceTyping-Setup.exe নামিয়ে ইনস্টল করুন। বাংলা সাথে সাথেই অফলাইনে চলবে; আর English, العربية ও اردو অ্যাপের Language Manager থেকে এক ক্লিকে ডাউনলোড করা যাবে।',
   },
 ];
 
@@ -106,7 +106,7 @@ export default function App() {
 
   const gitCommands = `git init
 git add .
-git commit -m "Initial Bangla Voice Typing project"
+git commit -m "Universal Voice Typing release"
 git branch -M main
 git remote add origin https://github.com/YOUR_USERNAME/bangla-voice-typing.git
 git push -u origin main`;
@@ -196,29 +196,31 @@ git push -u origin main`;
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="min-h-screen bg-sky-50/40 text-slate-900">
+      <header className="border-b border-sky-200/80 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm">
               <Mic className="h-6 w-6" />
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                বাংলা ভয়েস টাইপিং (Bangla Voice Typing)
+                Universal Voice Typing — বাংলা • English •{' '}
+                <span dir="rtl" className="inline-block">العربية</span> •{' '}
+                <span dir="rtl" className="inline-block">اردو</span>
               </h1>
               <p className="mt-1 text-sm text-slate-600">
-                Windows 10/11 (64-bit) অফলাইন বাংলা ভয়েস টাইপিং — দ্রুত মোড (sherpa-onnx) + নির্ভুল মোড (Whisper + Silero VAD), Unicode → Bijoy (SutonnyMJ) কনভার্টার, সংশোধন অভিধান ও ১০০% ক্লিন আনইনস্টলার।
+                Windows 10/11 (64-bit) সম্পূর্ণ অফলাইন বহুভাষী ভয়েস টাইপিং — আধুনিক উইন্ডো ও ভাসমান মিনি উইজেট, বাংলা Unicode ও বিজয় (SutonnyMJ), হালকা ইনস্টলার ও ১০০% ক্লিন আনইনস্টলার।
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-3 sm:flex-nowrap">
             <button
               type="button"
               onClick={handleSaveToFolder}
               disabled={files.length === 0 || saveState.status === 'saving'}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <FolderDown className="h-4 w-4" />
               {saveState.status === 'saving' ? 'সেভ হচ্ছে...' : 'ফোল্ডারে সরাসরি সেভ করুন'}
@@ -227,7 +229,7 @@ git push -u origin main`;
             <a
               href="/bangla-voice-typing.zip"
               download="bangla-voice-typing.zip"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
             >
               <Download className="h-4 w-4" />
               ZIP ডাউনলোড করুন
@@ -265,7 +267,7 @@ git push -u origin main`;
                 Chrome ডাউনলোড "Dangerous" দেখালে কী করবেন?
               </h2>
               <p className="leading-relaxed text-amber-900">
-                ১) এই পেজ থেকে ZIP ডাউনলোড Chrome ব্লক করলে সবুজ <strong>ফোল্ডারে সরাসরি সেভ করুন</strong> বোতামে ক্লিক করে পিসির একটি খালি ফোল্ডার বেছে নিন—তাহলে কোনো ZIP ডাউনলোড ছাড়াই সব ফাইল সেভ হবে। অথবা Chrome-এ <kbd className="rounded border border-amber-300 bg-white px-1.5 py-0.5 font-mono text-xs">Ctrl+J</kbd> চেপে <strong>Keep dangerous file</strong> দিন।
+                ১) এই পেজ থেকে ZIP ডাউনলোড Chrome ব্লক করলে নীল <strong>ফোল্ডারে সরাসরি সেভ করুন</strong> বোতামে ক্লিক করে পিসির একটি খালি ফোল্ডার বেছে নিন—তাহলে কোনো ZIP ডাউনলোড ছাড়াই সব ফাইল সেভ হবে। অথবা Chrome-এ <kbd className="rounded border border-amber-300 bg-white px-1.5 py-0.5 font-mono text-xs">Ctrl+J</kbd> চেপে <strong>Keep dangerous file</strong> দিন।
               </p>
               <p className="leading-relaxed text-amber-900">
                 ২) GitHub Actions থেকে তৈরি <strong>BanglaVoiceTyping-Setup.exe</strong> ফাইলে পেইড ডিজিটাল কোড-সাইনিং সার্টিফিকেট না থাকায় প্রথমবার Chrome বা Windows SmartScreen সতর্কতা দেখাতে পারে। ফাইলটি নিজেই আপনার GitHub রিপোজিটরি থেকে বিল্ড করা—তাই নিশ্চিন্তে <kbd className="rounded border border-amber-300 bg-white px-1.5 py-0.5 font-mono text-xs">Ctrl+J</kbd> → <strong>Keep</strong> এবং Windows-এ <strong>More info → Run anyway</strong> ব্যবহার করতে পারেন, অথবা সরাসরি Python দিয়ে সোর্স থেকে চালাতে পারেন।
@@ -284,7 +286,7 @@ git push -u origin main`;
               className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
             >
               <div className="flex items-center gap-3">
-                <span className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-50 text-sm font-bold text-emerald-700">
+                <span className="flex h-7 w-7 items-center justify-center rounded-md bg-blue-50 text-sm font-bold text-blue-700">
                   {item.step}
                 </span>
                 <h3 className="text-base font-semibold text-slate-900">{item.title}</h3>
@@ -325,7 +327,7 @@ git push -u origin main`;
         >
           <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/70 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
-              <FolderGit2 className="h-5 w-5 text-emerald-700" />
+              <FolderGit2 className="h-5 w-5 text-blue-700" />
               <h2 id="files-heading" className="text-base font-semibold text-slate-900">
                 প্রজেক্ট ফাইলসমূহ ({files.length}টি ফাইল প্রস্তুত)
               </h2>
@@ -342,7 +344,7 @@ git push -u origin main`;
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="ফাইলের নাম লিখুন..."
-                className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
               />
             </div>
           </div>
@@ -365,7 +367,7 @@ git push -u origin main`;
                           onClick={() => setSelectedPath(file.path)}
                           className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs transition ${
                             isSelected
-                              ? 'bg-emerald-600 font-medium text-white'
+                              ? 'bg-blue-600 font-medium text-white'
                               : 'text-slate-700 hover:bg-slate-100'
                           }`}
                         >
@@ -375,7 +377,7 @@ git push -u origin main`;
                           </span>
                           <span
                             className={`ml-2 shrink-0 text-[11px] ${
-                              isSelected ? 'text-emerald-100' : 'text-slate-400'
+                              isSelected ? 'text-blue-100' : 'text-slate-400'
                             }`}
                           >
                             {Math.max(1, Math.round(file.size / 1024))} KB

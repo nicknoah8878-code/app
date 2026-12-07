@@ -4,10 +4,11 @@
     {
       "id": "sherpa-bn-streaming",
       "name_bn": "বাংলা স্ট্রিমিং Zipformer (দ্রুত মোড)",
-      "name_en": "Bangla Streaming Zipformer (Fast Mode)",
-      "description_bn": "কথা বলার সাথে সাথে লাইভ টাইপিংয়ের জন্য হালকা ও দ্রুত অফলাইন বাংলা মডেল।",
-      "description_en": "Lightweight offline streaming Bengali transducer model for live typing while speaking.",
+      "name_en": "Bangla Streaming Zipformer (Fast Offline)",
+      "description_bn": "কথা বলার সাথে সাথে লাইভ বাংলা টাইপিংয়ের জন্য হালকা ও দ্রুত অফলাইন মডেল (ইনস্টলারের সাথে সংযুক্ত)।",
+      "description_en": "Lightweight offline streaming Bengali model for instant live typing (bundled).",
       "engine": "sherpa",
+      "languages": ["bn"],
       "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09.tar.bz2",
       "archive": "tar.bz2",
       "folder_name": "sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09",
@@ -24,12 +25,36 @@
       "license_note": "Apache-2.0 / Vosk Bengali streaming model hosted by k2-fsa sherpa-onnx."
     },
     {
+      "id": "sherpa-en-streaming",
+      "name_bn": "ইংরেজি স্ট্রিমিং Zipformer (দ্রুত মোড)",
+      "name_en": "English Streaming Zipformer (Fast Offline)",
+      "description_bn": "কথা বলার সাথে সাথে লাইভ ইংরেজি টাইপিংয়ের জন্য হালকা (~55 MB) অফলাইন মডেল।",
+      "description_en": "Compact (~55 MB) real-time offline English streaming speech model.",
+      "engine": "sherpa",
+      "languages": ["en"],
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06.tar.bz2",
+      "archive": "tar.bz2",
+      "folder_name": "sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06",
+      "required_files": [
+        "encoder.onnx",
+        "decoder.onnx",
+        "joiner.onnx",
+        "tokens.txt"
+      ],
+      "required_any_of": [],
+      "approx_size_mb": 55,
+      "requires_ram_gb": 2,
+      "sha256": "",
+      "license_note": "Apache-2.0 streaming English Zipformer hosted by k2-fsa sherpa-onnx."
+    },
+    {
       "id": "silero-vad",
       "name_bn": "Silero VAD (কণ্ঠস্বর ও বিরতি শনাক্তকারী)",
       "name_en": "Silero VAD (Speech Endpoint Detector)",
-      "description_bn": "নির্ভুল মোডে (Whisper) বাক্যের শুরু ও শেষ সঠিকভাবে আলাদা করার জন্য প্রয়োজনীয়।",
-      "description_en": "Voice Activity Detection model required by Accurate Mode (Whisper) to segment phrases cleanly.",
+      "description_bn": "আরবি, উর্দু ও Whisper মোডে বাক্যের শুরু ও শেষ সঠিকভাবে আলাদা করার জন্য প্রয়োজনীয়।",
+      "description_en": "Voice Activity Detection model for Arabic, Urdu, and Whisper offline modes (bundled).",
       "engine": "vad",
+      "languages": ["bn", "en", "ar", "ur"],
       "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
       "archive": "file",
       "folder_name": "silero-vad",
@@ -43,12 +68,59 @@
       "license_note": "MIT License (Silero Team, mirrored by k2-fsa/sherpa-onnx)."
     },
     {
+      "id": "whisper-multilingual-base",
+      "name_bn": "বহুভাষী Whisper Base (আরবি, উর্দু, ইংরেজি, বাংলা — হালকা)",
+      "name_en": "Multilingual Whisper Base (Arabic, Urdu, English, Bangla — Lightweight)",
+      "description_bn": "হালকা (~141 MB) অফলাইন মডেল। একবার ডাউনলোড করলেই আরবি ও উর্দু (এবং ইংরেজি/বাংলা) অফলাইনে চলবে।",
+      "description_en": "Lightweight (~141 MB) offline int8 model enabling Arabic, Urdu, English, and Bangla voice typing.",
+      "engine": "whisper",
+      "languages": ["ar", "ur", "en", "bn"],
+      "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/main",
+      "archive": "hf_files",
+      "folder_name": "whisper-multilingual-base",
+      "required_files": [
+        "config.json",
+        "model.bin",
+        "tokenizer.json",
+        "vocabulary.txt"
+      ],
+      "required_any_of": [],
+      "approx_size_mb": 141,
+      "requires_ram_gb": 2,
+      "sha256": "",
+      "license_note": "MIT License (OpenAI Whisper / Systran CTranslate2 int8 on Hugging Face)."
+    },
+    {
+      "id": "whisper-multilingual-small",
+      "name_bn": "বহুভাষী Whisper Small (আরবি, উর্দু, ইংরেজি, বাংলা — উচ্চ নির্ভুলতা)",
+      "name_en": "Multilingual Whisper Small (Arabic, Urdu, English, Bangla — High Accuracy)",
+      "description_bn": "উচ্চ নির্ভুলতার অফলাইন মডেল (~464 MB)। আরবি ও উর্দুতে আরও ভালো নির্ভুলতার জন্য।",
+      "description_en": "Higher-accuracy (~464 MB) offline int8 model for Arabic, Urdu, English, and Bangla.",
+      "engine": "whisper",
+      "languages": ["ar", "ur", "en", "bn"],
+      "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/main",
+      "archive": "hf_files",
+      "folder_name": "whisper-multilingual-small",
+      "required_files": [
+        "config.json",
+        "model.bin",
+        "tokenizer.json",
+        "vocabulary.txt"
+      ],
+      "required_any_of": [],
+      "approx_size_mb": 464,
+      "requires_ram_gb": 4,
+      "sha256": "",
+      "license_note": "MIT License (OpenAI Whisper / Systran CTranslate2 int8 on Hugging Face)."
+    },
+    {
       "id": "whisper-bn-turbo-ct2-int8",
       "name_bn": "বাংলা Whisper Large-v3-Turbo (নির্ভুল মোড — int8)",
       "name_en": "Bangla Whisper Large-v3-Turbo (Accurate Mode — int8)",
       "description_bn": "বড় মডেল (~800 MB), কমপক্ষে 8 GB RAM প্রয়োজন। বিরতির পরে তুলনামূলক নির্ভুল বাংলা লেখে।",
-      "description_en": "Large (about 800 MB), needs 8 GB RAM or more. Converted CTranslate2 int8 model from mozilla-ai/whisper-large-v3-turbo-bn.",
+      "description_en": "Large (~800 MB), needs 8 GB RAM or more. Dedicated CTranslate2 int8 model for Bangla.",
       "engine": "whisper",
+      "languages": ["bn"],
       "url": "https://github.com/YOUR_GITHUB_USERNAME/YOUR_REPO_NAME/releases/download/models/whisper-bn-ct2-int8.zip",
       "archive": "zip",
       "folder_name": "whisper-bn-ct2-int8",
@@ -67,7 +139,7 @@
       "approx_size_mb": 800,
       "requires_ram_gb": 8,
       "sha256": "",
-      "license_note": "Check mozilla-ai/whisper-large-v3-turbo-bn license on Hugging Face before redistributing; published in your own GitHub Release."
+      "license_note": "Check mozilla-ai/whisper-large-v3-turbo-bn license on Hugging Face before redistributing."
     }
   ]
 }

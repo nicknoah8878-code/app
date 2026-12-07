@@ -75,14 +75,14 @@ def main() -> int:
     icons_dir = repo_root / "assets" / "icons"
     icons_dir.mkdir(parents=True, exist_ok=True)
 
-    idle_png = _encode_png(64, 64, _render_rgba(64, (107, 114, 128, 255)))
+    idle_png = _encode_png(64, 64, _render_rgba(64, (29, 122, 252, 255)))
     listening_png = _encode_png(64, 64, _render_rgba(64, (220, 38, 38, 255)))
 
     (icons_dir / "tray_idle.png").write_bytes(idle_png)
     (icons_dir / "tray_listening.png").write_bytes(listening_png)
 
     ico_blobs = [
-        (s, _encode_png(s, s, _render_rgba(s, (16, 185, 129, 255))))
+        (s, _encode_png(s, s, _render_rgba(s, (29, 122, 252, 255))))
         for s in (16, 32, 48, 64, 128)
     ]
     (icons_dir / "app.ico").write_bytes(_encode_ico(ico_blobs))

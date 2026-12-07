@@ -56,7 +56,7 @@ def run_speed_test(
 
     t0 = time.perf_counter()
     try:
-        if cfg.recognition_mode == "accurate":
+        if cfg.effective_engine_for_speech() == "whisper":
             from bangla_voice.engines.whisper_engine import (
                 create_whisper_model,
                 transcribe_whisper_segment,
