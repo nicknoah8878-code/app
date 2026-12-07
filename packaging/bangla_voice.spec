@@ -52,6 +52,7 @@ if fonts_src.is_dir():
     datas.append((str(fonts_src), "assets/fonts"))
 
 icon_file = icons_src / "app.ico"
+version_file = SPEC_DIR / "version_info.txt"
 
 a = Analysis(
     [str(REPO_ROOT / "src" / "bangla_voice" / "__main__.py")],
@@ -80,6 +81,7 @@ exe = EXE(
     upx=False,
     console=False,
     icon=str(icon_file) if icon_file.is_file() else None,
+    version=str(version_file) if version_file.is_file() else None,
 )
 
 coll = COLLECT(

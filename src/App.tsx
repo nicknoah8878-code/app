@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Copy,
   Download,
   FileCode2,
+  FolderDown,
   FolderGit2,
   Mic,
   Search,
@@ -15,25 +17,45 @@ interface RepoFileEntry {
   size: number;
   binary: boolean;
   content: string;
+  contentBase64?: string;
+}
+
+interface DirectoryHandleLike {
+  getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<DirectoryHandleLike>;
+  getFileHandle(name: string, options?: { create?: boolean }): Promise<{
+    createWritable(): Promise<{
+      write(data: Uint8Array | string): Promise<void>;
+      close(): Promise<void>;
+    }>;
+  }>;
 }
 
 const STEPS_BN = [
   {
     step: '১',
-    title: 'সব ফাইল প্রজেক্টে প্রস্তুত আছে',
-    body: 'Python সোর্স কোড, আইকন, Inno Setup স্ক্রিপ্ট ও GitHub Actions ওয়ার্কফ্লো (.github/workflows/build-windows.yml) ইতিমধ্যে প্রজেক্ট ফাইলের ভেতরে সেভ করা হয়েছে।',
+    title: 'সব ফাইল সরাসরি সেভ বা ডাউনলোড করুন',
+    body: 'Chrome যদি ZIP ব্লক করে, তাহলে "ফোল্ডারে সরাসরি সেভ করুন" বোতাম দিয়ে কোনো ZIP ছাড়াই সব ফাইল পিসির একটি খালি ফোল্ডারে সেভ করুন।',
   },
   {
     step: '২',
     title: 'GitHub-এ আপলোড বা Push করুন',
-    body: 'উপরের বোতাম থেকে পরিচ্ছন্ন ZIP ডাউনলোড করে GitHub-এ আপলোড করুন অথবা সরাসরি git push করুন। .github ফোল্ডারটি অবশ্যই থাকতে হবে।',
+    body: 'সেভ করা ফোল্ডারের সব ফাইল (.github/workflows/build-windows.yml সহ) GitHub-এ আপলোড করুন বা নিচের কমান্ড দিয়ে git push করুন।',
   },
   {
     step: '৩',
     title: 'Actions থেকে ইনস্টলার ডাউনলোড করুন',
-    body: 'GitHub রিপোজিটরির Actions ট্যাবে Build Windows App শেষ হলে Artifacts থেকে BanglaVoiceTyping-Setup.exe ডাউনলোড করে Windows 10/11-এ ইনস্টল করুন।',
+    body: 'GitHub Actions-এ Build Windows App শেষ হলে Artifacts থেকে BanglaVoiceTyping-Setup.exe নামিয়ে ইনস্টল করুন। আনইনস্টল করলে সেটিংস ও লগসহ সবকিছু মুছে যাবে।',
   },
 ];
+
+function base64ToUint8Array(base64: string): Uint8Array {
+  const binaryStr = atob(base64);
+  const bytes = new Uint8Array(binaryStr.length);
+  for (let i = 0; i < binaryStr.length; i += 1) {
+    bytes[i] = binaryStr.charCodeAt(i);
+  }
+  return bytes;
+}
 
 export default function App() {
   const [files, setFiles] = useState<RepoFileEntry[]>([]);
@@ -42,6 +64,15 @@ export default function App() {
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
   const [copiedGit, setCopiedGit] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string>('');
+  const [saveState, setSaveState] = useState<{
+    status: 'idle' | 'saving' | 'done' | 'error';
+    message: string;
+  }>({ status: 'idle', message: '' });
+
+  const supportsDirectoryPicker =
+    typeof window !== 'undefined' &&
+    'showDirectoryPicker' in window &&
+    typeof (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker === 'function';
 
   useEffect(() => {
     fetch('/project-files.json')
@@ -80,6 +111,69 @@ git branch -M main
 git remote add origin https://github.com/YOUR_USERNAME/bangla-voice-typing.git
 git push -u origin main`;
 
+  const handleSaveToFolder = async () => {
+    if (!supportsDirectoryPicker) {
+      setSaveState({
+        status: 'error',
+        message: 'এই ব্রাউজারে সরাসরি ফোল্ডার সেভ সাপোর্ট নেই। অনুগ্রহ করে Chrome বা Edge ব্যবহার করুন অথবা ZIP ডাউনলোড করুন।',
+      });
+      return;
+    }
+    if (files.length === 0) return;
+
+    try {
+      const picker = (
+        window as unknown as {
+          showDirectoryPicker: (opts?: { mode?: 'read' | 'readwrite' }) => Promise<DirectoryHandleLike>;
+        }
+      ).showDirectoryPicker;
+
+      const rootHandle = await picker({ mode: 'readwrite' });
+      setSaveState({ status: 'saving', message: 'ফাইল সেভ হচ্ছে...' });
+
+      let savedCount = 0;
+      for (const file of files) {
+        const parts = file.path.split('/').filter(Boolean);
+        let dirHandle = rootHandle;
+        for (let i = 0; i < parts.length - 1; i += 1) {
+          dirHandle = await dirHandle.getDirectoryHandle(parts[i], { create: true });
+        }
+        const fileName = parts[parts.length - 1];
+        const fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
+        const writable = await fileHandle.createWritable();
+        if (file.binary && file.contentBase64) {
+          await writable.write(base64ToUint8Array(file.contentBase64));
+        } else {
+          await writable.write(file.content);
+        }
+        await writable.close();
+        savedCount += 1;
+      }
+
+      setSaveState({
+        status: 'done',
+        message: `সফলভাবে ${savedCount}টি ফাইল আপনার নির্বাচিত ফোল্ডারে সেভ হয়েছে (কোনো ZIP ডাউনলোড ছাড়াই)।`,
+      });
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setSaveState({ status: 'idle', message: '' });
+        return;
+      }
+      if (err instanceof DOMException && err.name === 'SecurityError') {
+        setSaveState({
+          status: 'error',
+          message:
+            'প্রিভিউ ফ্রেমের (iframe) ভেতর ব্রাউজার ফোল্ডার অ্যাক্সেস ব্লক করে। অনুগ্রহ করে ডান-উপরের "Open in new tab" দিয়ে পেজটি নতুন ট্যাবে খুলে আবার ক্লিক করুন।',
+        });
+        return;
+      }
+      setSaveState({
+        status: 'error',
+        message: `ফোল্ডারে সেভ করতে সমস্যা হয়েছে: ${err instanceof Error ? err.message : 'অজানা ত্রুটি'}`,
+      });
+    }
+  };
+
   const handleCopyFile = async () => {
     if (!activeFile || activeFile.binary) return;
     try {
@@ -114,25 +208,72 @@ git push -u origin main`;
                 বাংলা ভয়েস টাইপিং (Bangla Voice Typing)
               </h1>
               <p className="mt-1 text-sm text-slate-600">
-                Windows 10/11 (64-bit) অফলাইন বাংলা ভয়েস টাইপিং — ড্র্যাগযোগ্য ফ্লোটিং বার, লাইভ ওয়ার্ড টাইপিং ও Unicode → Bijoy (SutonnyMJ) কনভার্টারসহ GitHub Actions বিল্ডের জন্য প্রস্তুত।
+                Windows 10/11 (64-bit) অফলাইন বাংলা ভয়েস টাইপিং — ড্র্যাগযোগ্য ফ্লোটিং বার, লাইভ ওয়ার্ড টাইপিং, Unicode → Bijoy কনভার্টার ও ১০০% ক্লিন আনইনস্টলার।
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleSaveToFolder}
+              disabled={files.length === 0 || saveState.status === 'saving'}
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <FolderDown className="h-4 w-4" />
+              {saveState.status === 'saving' ? 'সেভ হচ্ছে...' : 'ফোল্ডারে সরাসরি সেভ করুন'}
+            </button>
+
             <a
               href="/bangla-voice-typing.zip"
               download="bangla-voice-typing.zip"
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
             >
               <Download className="h-4 w-4" />
-              GitHub-Ready ZIP ডাউনলোড করুন
+              ZIP ডাউনলোড করুন
             </a>
           </div>
         </div>
+
+        {saveState.status !== 'idle' && saveState.message && (
+          <div className="mx-auto max-w-6xl px-4 pb-4 sm:px-6">
+            <div
+              role="status"
+              className={`rounded-lg border px-4 py-2.5 text-sm font-medium ${
+                saveState.status === 'done'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : saveState.status === 'error'
+                  ? 'border-rose-200 bg-rose-50 text-rose-800'
+                  : 'border-slate-200 bg-slate-100 text-slate-700'
+              }`}
+            >
+              {saveState.message}
+            </div>
+          </div>
+        )}
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+        <section
+          aria-labelledby="chrome-notice-heading"
+          className="rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-sm text-amber-950"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            <div className="space-y-1.5">
+              <h2 id="chrome-notice-heading" className="font-semibold text-amber-950">
+                Chrome ডাউনলোড "Dangerous" দেখালে কী করবেন?
+              </h2>
+              <p className="leading-relaxed text-amber-900">
+                ১) এই পেজ থেকে ZIP ডাউনলোড Chrome ব্লক করলে সবুজ <strong>ফোল্ডারে সরাসরি সেভ করুন</strong> বোতামে ক্লিক করে পিসির একটি খালি ফোল্ডার বেছে নিন—তাহলে কোনো ZIP ডাউনলোড ছাড়াই সব ফাইল সেভ হবে। অথবা Chrome-এ <kbd className="rounded border border-amber-300 bg-white px-1.5 py-0.5 font-mono text-xs">Ctrl+J</kbd> চেপে <strong>Keep dangerous file</strong> দিন।
+              </p>
+              <p className="leading-relaxed text-amber-900">
+                ২) GitHub Actions থেকে তৈরি <strong>BanglaVoiceTyping-Setup.exe</strong> ফাইলে পেইড ডিজিটাল কোড-সাইনিং সার্টিফিকেট না থাকায় প্রথমবার Chrome বা Windows SmartScreen সতর্কতা দেখাতে পারে। ফাইলটি নিজেই আপনার GitHub রিপোজিটরি থেকে বিল্ড করা—তাই নিশ্চিন্তে <kbd className="rounded border border-amber-300 bg-white px-1.5 py-0.5 font-mono text-xs">Ctrl+J</kbd> → <strong>Keep</strong> এবং Windows-এ <strong>More info → Run anyway</strong> ব্যবহার করতে পারেন, অথবা সরাসরি Python দিয়ে সোর্স থেকে চালাতে পারেন।
+              </p>
+            </div>
+          </div>
+        </section>
+
         <section aria-labelledby="steps-heading" className="grid gap-4 md:grid-cols-3">
           <h2 id="steps-heading" className="sr-only">
             GitHub আপলোড ও বিল্ড ধাপসমূহ
@@ -161,7 +302,7 @@ git push -u origin main`;
             <div className="flex items-center gap-2.5">
               <Terminal className="h-5 w-5 text-slate-700" />
               <h2 id="git-push-heading" className="text-base font-semibold text-slate-900">
-                কমান্ড লাইন দিয়ে GitHub-এ Push করার কমান্ড (ZIP আনজিপ করার পর)
+                কমান্ড লাইন দিয়ে GitHub-এ Push করার কমান্ড (ফোল্ডার সেভ বা আনজিপ করার পর)
               </h2>
             </div>
             <button
@@ -270,7 +411,7 @@ git push -u origin main`;
                     </div>
                     {activeFile.binary ? (
                       <div className="flex flex-1 items-center justify-center p-8 text-sm text-slate-500">
-                        বাইনারি আইকন ফাইল ({activeFile.path}) — উপরের ZIP-এর ভেতরে অন্তর্ভুক্ত আছে।
+                        বাইনারি আইকন ফাইল ({activeFile.path}) — ফোল্ডার সেভ ও ZIP-এ অন্তর্ভুক্ত আছে।
                       </div>
                     ) : (
                       <pre className="max-h-[430px] flex-1 overflow-auto bg-slate-950 p-4 text-xs leading-relaxed text-slate-100">

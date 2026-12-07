@@ -41,6 +41,7 @@ class CoreTests(unittest.TestCase):
             "scripts/download_model.py",
             "scripts/generate_icons.py",
             "packaging/bangla_voice.spec",
+            "packaging/version_info.txt",
             "installer/setup.iss",
             "requirements.txt",
             "LICENSE",
@@ -53,6 +54,20 @@ class CoreTests(unittest.TestCase):
         ]
         for rel in expected:
             self.assertTrue((ROOT / rel).exists(), f"Missing file: {rel}")
+
+    def test_clean_uninstall_script_rules(self) -> None:
+        iss_text = (ROOT / "installer" / "setup.iss").read_text(encoding="utf-8")
+        for token in (
+            "[UninstallDelete]",
+            r"{userappdata}\BanglaVoiceTyping",
+            r"{localappdata}\BanglaVoiceTyping",
+            "{app}",
+            "taskkill.exe",
+            "CurUninstallStepChanged",
+            "RegDeleteValue",
+            "DelTree",
+        ):
+            self.assertIn(token, iss_text, f"Missing clean uninstall rule: {token}")
 
     def test_strings_have_matching_keys(self) -> None:
         bn_keys = set(STRINGS["bn"].keys())
