@@ -82,6 +82,22 @@ jobs:
         run: |
           pyinstaller --noconfirm --clean packaging/bangla_voice.spec
 
+      # 8b. Verify the built Windows EXE imports PySide6, sherpa_onnx, faster_whisper, requests, ctranslate2, onnxruntime
+      - name: Smoke test frozen PyInstaller EXE imports
+        shell: pwsh
+        run: |
+          $marker = "dist/smoke_ok.txt"
+          if (Test-Path $marker) { Remove-Item $marker -Force }
+          $proc = Start-Process -FilePath "dist/BanglaVoiceTyping/BanglaVoiceTyping.exe" `
+            -ArgumentList "--smoke-test-imports", "--smoke-test-out=$marker" `
+            -Wait -PassThru
+          if ($proc.ExitCode -ne 0 -or -not (Test-Path $marker)) {
+            Write-Error "Frozen EXE import smoke test failed with exit code $($proc.ExitCode)."
+            exit 1
+          }
+          Remove-Item $marker -Force
+          Write-Host "Frozen EXE import smoke test passed!"
+
       # 9. Create a portable ZIP archive of the dist/BanglaVoiceTyping folder
       - name: Create portable ZIP
         shell: pwsh

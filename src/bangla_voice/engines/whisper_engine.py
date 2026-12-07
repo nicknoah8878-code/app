@@ -6,11 +6,10 @@ import logging
 import queue
 import threading
 import time
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import numpy as np
 import sherpa_onnx
-from faster_whisper import WhisperModel
 
 from bangla_voice.audio import AudioCapture, AudioChunk, TARGET_SAMPLE_RATE, resample_to_16k
 from bangla_voice.config import AppConfig
@@ -21,13 +20,18 @@ from bangla_voice.engines.whisper_pipeline import (
     SegmentTranscript,
 )
 
+if TYPE_CHECKING:
+    from faster_whisper import WhisperModel
+
 logger = logging.getLogger(__name__)
 
 VAD_WINDOW_SIZE = 512
 
 
-def create_whisper_model(cfg: AppConfig) -> WhisperModel:
+def create_whisper_model(cfg: AppConfig) -> "WhisperModel":
     """Load the CTranslate2 int8 Whisper model on CPU completely offline."""
+    from faster_whisper import WhisperModel
+
     wdir = cfg.resolved_whisper_model_dir()
     if not (wdir / "model.bin").is_file():
         raise FileNotFoundError(f"Missing Whisper model.bin at: {wdir}")

@@ -11,8 +11,26 @@ datas = []
 binaries = []
 hiddenimports = []
 
-# Collect sherpa-onnx, faster-whisper, ctranslate2, tokenizers, and onnxruntime native libs/data
-for pkg in ("sherpa_onnx", "faster_whisper", "ctranslate2", "tokenizers", "onnxruntime", "sounddevice"):
+# Collect sherpa-onnx, faster-whisper (+ requests/huggingface_hub/av), ctranslate2, tokenizers, and onnxruntime
+for pkg in (
+    "sherpa_onnx",
+    "faster_whisper",
+    "ctranslate2",
+    "tokenizers",
+    "onnxruntime",
+    "sounddevice",
+    "requests",
+    "urllib3",
+    "certifi",
+    "charset_normalizer",
+    "idna",
+    "huggingface_hub",
+    "av",
+    "yaml",
+    "tqdm",
+    "filelock",
+    "packaging",
+):
     try:
         p_datas, p_binaries, p_hidden = collect_all(pkg)
         datas += p_datas
