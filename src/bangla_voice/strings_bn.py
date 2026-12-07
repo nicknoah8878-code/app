@@ -13,6 +13,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "menu_hide_bar": "ভাসমান বার লুকান",
         "menu_encoding_unicode": "মোড: ইউনিকোড",
         "menu_encoding_bijoy": "মোড: বিজয় (SutonnyMJ)",
+        "menu_mode_fast": "ইঞ্জিন: দ্রুত মোড (Zipformer) ✓",
+        "menu_mode_accurate": "ইঞ্জিন: নির্ভুল মোড (Whisper) ✓",
         "menu_review": "রিভিউ ও প্রশিক্ষণ নমুনা",
         "menu_settings": "সেটিংস",
         "menu_about": "সম্পর্কে",
@@ -31,6 +33,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "notify_started": "ভয়েস টাইপিং চালু হয়েছে। বাংলায় কথা বলুন।",
         "notify_stopped": "ভয়েস টাইপিং বন্ধ হয়েছে।",
         "notify_loading_whisper": "নির্ভুল মোডের Whisper মডেল লোড হচ্ছে, অনুগ্রহ করে একটু অপেক্ষা করুন...",
+        "notify_mode_fast": "স্পিচ ইঞ্জিন পরিবর্তন করে 'দ্রুত মোড (Zipformer)' চালু করা হয়েছে।",
+        "notify_mode_accurate": "স্পিচ ইঞ্জিন পরিবর্তন করে 'নির্ভুল মোড (Whisper)' চালু করা হয়েছে।",
         "notify_already_running": "অ্যাপটি ইতিমধ্যে চালু আছে।",
         "err_model_missing_title": "বাংলা স্পিচ মডেল পাওয়া যায়নি",
         "err_model_missing_body": (
@@ -64,8 +68,16 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
         "dlg_dl_err_404": (
             "সার্ভারে মডেল ফাইলটি পাওয়া যায়নি (HTTP 404)।\n"
-            "অনুগ্রহ করে সেটিংস থেকে মডেল URL পরীক্ষা করুন (Whisper মডেলের ক্ষেত্রে GitHub Actions থেকে convert-whisper-model চালিয়ে URL আপডেট করতে হবে)।\n"
+            "অনুগ্রহ করে সেটিংস থেকে মডেল URL পরীক্ষা করুন (Whisper মডেলের ক্ষেত্রে আপনার GitHub রিপোজিটরিতে Actions → Convert Whisper model একবার চালাতে হবে)।\n"
             "বিস্তারিত: {detail}"
+        ),
+        "dlg_dl_err_placeholder_url": (
+            "Whisper মডেলের ডাউনলোড লিংক এখনো সেট করা হয়নি (YOUR_GITHUB_USERNAME/YOUR_REPO_NAME দেওয়া আছে)।\n\n"
+            "সমাধান:\n"
+            "১) আপনার GitHub রিপোজিটরিতে যান → Actions → 'Convert Whisper model' → 'Run workflow' ক্লিক করে একবার চালান (প্রায় ১০-১৫ মিনিট লাগবে)।\n"
+            "২) নতুন তৈরি ইনস্টলার ব্যবহার করলে বা নিচের 'মডেল ডাউনলোড URL' ঘরে আপনার GitHub Release লিংক বসালে ডাউনলোড হয়ে যাবে:\n"
+            "   https://github.com/<আপনার-ইউজারনেম>/<রিপো-নাম>/releases/download/models/whisper-bn-ct2-int8.zip\n\n"
+            "দ্রষ্টব্য: Whisper ছাড়াও 'দ্রুত মোড (Zipformer)' ইতিমধ্যেই ইনস্টল আছে এবং এখনই বাংলা টাইপ করতে পারবেন!"
         ),
         "dlg_dl_err_disk_full": (
             "ডিস্কে পর্যাপ্ত খালি জায়গা নেই। কিছু জায়গা খালি করে আবার চেষ্টা করুন।\nবিস্তারিত: {detail}"
@@ -144,10 +156,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "ep_fast": "দ্রুত (সুপারিশকৃত)",
         "ep_normal": "স্বাভাবিক (মাঝারি বিরতি)",
         "ep_patient": "ধীর (লম্বা বিরতি)",
-        "lbl_vad_silence": "VAD ন্যূনতম নীরবতা (সেকেন্ড):",
-        "lbl_vad_min_speech": "VAD ন্যূনতম কথা (সেকেন্ড):",
-        "lbl_vad_max_speech": "সর্বোচ্চ বাক্য দৈর্ঘ্য (সর্বোচ্চ ২৮ সে.):",
-        "lbl_whisper_beam": "Whisper Beam Size:",
+        "lbl_vad_silence": "VAD নীরবতা (সে.):",
+        "lbl_vad_min_speech": "ন্যূনতম কথা (সে.):",
+        "lbl_vad_max_speech": "সর্বোচ্চ দৈর্ঘ্য (সে.):",
+        "lbl_whisper_beam": "Beam Size:",
+        "lbl_active_engine": "সক্রিয় মডেল / মোড:",
+        "models_switch_guide": "টিপস: নিচের তালিকা থেকে মডেল ডাউনলোড করুন, আর উপরের (অথবা সিস্টেম ট্রে মেনু থেকে) 'সক্রিয় মডেল / মোড' বদলে দ্রুত (Zipformer) অথবা নির্ভুল (Whisper) ব্যবহার করে ট্রাই করুন।",
         "cat_col_name": "মডেলের নাম",
         "cat_col_size": "আকার",
         "cat_col_status": "অবস্থা",
@@ -223,6 +237,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "menu_hide_bar": "Hide Floating Bar",
         "menu_encoding_unicode": "Output: Unicode",
         "menu_encoding_bijoy": "Output: Bijoy (SutonnyMJ)",
+        "menu_mode_fast": "Engine: Fast Mode (Zipformer) ✓",
+        "menu_mode_accurate": "Engine: Accurate Mode (Whisper) ✓",
         "menu_review": "Review & Training Samples",
         "menu_settings": "Settings",
         "menu_about": "About",
@@ -241,6 +257,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "notify_started": "Voice typing started. Speak in Bengali.",
         "notify_stopped": "Voice typing stopped.",
         "notify_loading_whisper": "Loading Whisper model in the background, please wait...",
+        "notify_mode_fast": "Switched speech engine to Fast Mode (Zipformer).",
+        "notify_mode_accurate": "Switched speech engine to Accurate Mode (Whisper).",
         "notify_already_running": "App is already running.",
         "err_model_missing_title": "Speech Model Missing",
         "err_model_missing_body": (
@@ -276,6 +294,14 @@ STRINGS: dict[str, dict[str, str]] = {
             "Model file was not found on the server (HTTP 404).\n"
             "Please verify the URL in Settings (for Whisper, run the Convert Whisper model workflow first).\n"
             "Details: {detail}"
+        ),
+        "dlg_dl_err_placeholder_url": (
+            "The Whisper model URL is still set to the placeholder (YOUR_GITHUB_USERNAME/YOUR_REPO_NAME).\n\n"
+            "How to fix:\n"
+            "1) Open your GitHub repository → Actions → 'Convert Whisper model' → click 'Run workflow' once.\n"
+            "2) Reinstall the latest GitHub build OR paste your Release asset URL in 'Model Download URL':\n"
+            "   https://github.com/<username>/<repo>/releases/download/models/whisper-bn-ct2-int8.zip\n\n"
+            "Note: Fast Mode (Zipformer) is already ready to use without Whisper."
         ),
         "dlg_dl_err_disk_full": "Insufficient disk space. Free some space and try again.\nDetails: {detail}",
         "dlg_dl_err_corrupt": "Downloaded archive failed checksum or file verification.\nDetails: {detail}",
@@ -350,10 +376,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "ep_fast": "Fast (recommended)",
         "ep_normal": "Normal (moderate pauses)",
         "ep_patient": "Patient (longer pauses)",
-        "lbl_vad_silence": "VAD Min Silence (sec):",
-        "lbl_vad_min_speech": "VAD Min Speech (sec):",
-        "lbl_vad_max_speech": "Max Speech Segment (cap 28s):",
-        "lbl_whisper_beam": "Whisper Beam Size:",
+        "lbl_vad_silence": "VAD Silence (s):",
+        "lbl_vad_min_speech": "Min Speech (s):",
+        "lbl_vad_max_speech": "Max Segment (s):",
+        "lbl_whisper_beam": "Beam Size:",
+        "lbl_active_engine": "Active Model / Mode:",
+        "models_switch_guide": "Tip: Download models below, and switch between Fast (Zipformer) and Accurate (Whisper) above or from the System Tray menu.",
         "cat_col_name": "Model",
         "cat_col_size": "Size",
         "cat_col_status": "Status",

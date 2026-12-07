@@ -134,6 +134,12 @@ class CatalogEntry:
         )
 
 
+def is_placeholder_url(url: str) -> bool:
+    """Return True if URL still contains template GitHub owner/repo placeholders."""
+    u = url.strip()
+    return "YOUR_GITHUB_USERNAME" in u or "YOUR_REPO_NAME" in u
+
+
 def _default_bundled_catalog_path() -> Path:
     bundled = resolve_resource_path("models_catalog.json")
     if bundled.is_file():
@@ -141,14 +147,45 @@ def _default_bundled_catalog_path() -> Path:
     return Path(__file__).resolve().parents[2] / "models_catalog.json"
 
 
-def ensure_appdata_catalog() -> Path:
-    """Copy bundled models_catalog.json to %APPDATA%\\BanglaVoiceTyping on first run."""
-    target = get_catalog_path()
+def ensure_appdata_catalog(
+    target_path: Optional[Path] = None,
+    bundled_path: Optional[Path] = None,
+) -> Path:
+    """Copy bundled models_catalog.json to %APPDATA%\\BanglaVoiceTyping and sync placeholder URLs."""
+    target = target_path or get_catalog_path()
+    src = bundled_path or _default_bundled_catalog_path()
     if not target.is_file():
-        src = _default_bundled_catalog_path()
         if src.is_file():
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, target)
+        return target
+
+    if src.is_file():
+        try:
+            bundled_raw = json.loads(src.read_text(encoding="utf-8"))
+            target_raw = json.loads(target.read_text(encoding="utf-8"))
+            bundled_urls = {
+                str(item.get("id", "")): str(item.get("url", "")).strip()
+                for item in bundled_raw.get("models", [])
+                if isinstance(item, dict) and item.get("id")
+            }
+            changed = False
+            for item in target_raw.get("models", []):
+                if not isinstance(item, dict):
+                    continue
+                entry_id = str(item.get("id", ""))
+                cur_url = str(item.get("url", "")).strip()
+                new_url = bundled_urls.get(entry_id, "")
+                if cur_url and is_placeholder_url(cur_url) and new_url and not is_placeholder_url(new_url):
+                    item["url"] = new_url
+                    changed = True
+            if changed:
+                target.write_text(
+                    json.dumps(target_raw, indent=2, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+        except Exception as exc:
+            logger.debug("Skipped AppData catalog placeholder sync: %s", exc)
     return target
 
 
@@ -353,6 +390,8 @@ def download_with_resume(
     timeout_sec: float = 25.0,
 ) -> Path:
     """Download URL into `.part` file with HTTP Range resume, redirects, and 3 retries."""
+    if is_placeholder_url(url):
+        raise ModelDownloadError("placeholder_url", url)
     last_exc: Optional[Exception] = None
     for attempt in range(1, MAX_ATTEMPTS + 1):
         if cancel_event is not None and cancel_event.is_set():
@@ -442,6 +481,8 @@ def install_catalog_entry(
     url = entry.url.strip()
     if not url:
         raise ModelDownloadError("other", "Missing model download URL")
+    if is_placeholder_url(url):
+        raise ModelDownloadError("placeholder_url", url)
 
     parsed_path = urllib.parse.unquote(urllib.parse.urlparse(url).path)
     url_name = PurePosixPath(parsed_path).name
@@ -536,6 +577,8 @@ def install_catalog_entry(
 
 def format_download_error_message(lang: str, category: str, detail: str) -> str:
     """Map structured error category into clear Bengali/English user guidance."""
+    if category == "placeholder_url":
+        return tr(lang, "dlg_dl_err_placeholder_url", detail=detail)
     if category == "http_404":
         return tr(lang, "dlg_dl_err_404", detail=detail)
     if category == "disk_full":

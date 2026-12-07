@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
+    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
@@ -153,7 +155,7 @@ class SettingsDialog(QDialog):
         self._bijoy_timer.timeout.connect(self._on_bijoy_countdown_tick)
 
         self.setWindowTitle(tr(self._lang, "settings_title"))
-        self.setMinimumSize(760, 560)
+        self.setMinimumSize(740, 480)
         self.setStyleSheet(
             """
             QDialog { background-color: #F8FAFC; color: #0F172A; }
@@ -237,7 +239,7 @@ class SettingsDialog(QDialog):
         self.combo_mode.addItem(tr(self._lang, "mode_fast_label"), "fast")
         self.combo_mode.addItem(tr(self._lang, "mode_accurate_label"), "accurate")
         self.combo_mode.setCurrentIndex(1 if self._cfg.recognition_mode == "accurate" else 0)
-        self.combo_mode.currentIndexChanged.connect(self._sync_mode_visibility)
+        self.combo_mode.currentIndexChanged.connect(self._on_mode_tab1_changed)
         form.addRow(tr(self._lang, "lbl_recognition_mode"), self.combo_mode)
 
         self.lbl_mode_note = QLabel(tr(self._lang, "mode_accurate_note"), tab)
@@ -382,9 +384,34 @@ class SettingsDialog(QDialog):
 
     # ------------------------------------------------------------------ Tab 3
     def _build_models_speed_tab(self) -> None:
-        tab = QWidget(self)
+        scroll = QScrollArea(self)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+
+        tab = QWidget(scroll)
         v = QVBoxLayout(tab)
         v.setSpacing(8)
+
+        # Direct active model/mode switcher bar right above the catalog
+        mode_row = QHBoxLayout()
+        lbl_active = QLabel(tr(self._lang, "lbl_active_engine"), tab)
+        lbl_active.setStyleSheet("font-weight: 600;")
+        self.combo_mode_tab3 = QComboBox(tab)
+        self.combo_mode_tab3.addItem(tr(self._lang, "mode_fast_label"), "fast")
+        self.combo_mode_tab3.addItem(tr(self._lang, "mode_accurate_label"), "accurate")
+        self.combo_mode_tab3.setCurrentIndex(1 if self._cfg.recognition_mode == "accurate" else 0)
+        self.combo_mode_tab3.currentIndexChanged.connect(self._on_mode_tab3_changed)
+        mode_row.addWidget(lbl_active)
+        mode_row.addWidget(self.combo_mode_tab3, stretch=1)
+        v.addLayout(mode_row)
+
+        guide = QLabel(tr(self._lang, "models_switch_guide"), tab)
+        guide.setWordWrap(True)
+        guide.setStyleSheet(
+            "background-color: #EFF6FF; color: #1E3A8A; border: 1px solid #BFDBFE; "
+            "border-radius: 6px; padding: 6px; font-size: 12px;"
+        )
+        v.addWidget(guide)
 
         # Catalog table
         self._table_catalog = QTableWidget(0, 4, tab)
@@ -403,7 +430,7 @@ class SettingsDialog(QDialog):
         self._table_catalog.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._table_catalog.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._table_catalog.currentCellChanged.connect(self._on_catalog_selection_changed)
-        self._table_catalog.setMinimumHeight(155)
+        self._table_catalog.setMinimumHeight(132)
         v.addWidget(self._table_catalog)
 
         # Download progress bar + cancel
@@ -458,7 +485,9 @@ class SettingsDialog(QDialog):
         self.combo_endpoint.setCurrentIndex(ep_idx if ep_idx >= 0 else 1)
         form.addRow(tr(self._lang, "lbl_endpoint"), self.combo_endpoint)
 
-        vad_row = QHBoxLayout()
+        vad_grid = QGridLayout()
+        vad_grid.setHorizontalSpacing(10)
+        vad_grid.setVerticalSpacing(6)
         self.spin_vad_silence = QDoubleSpinBox(tab)
         self.spin_vad_silence.setRange(0.2, 5.0)
         self.spin_vad_silence.setSingleStep(0.1)
@@ -478,15 +507,15 @@ class SettingsDialog(QDialog):
         self.spin_beam_size.setRange(1, 10)
         self.spin_beam_size.setValue(int(self._cfg.whisper_beam_size))
 
-        vad_row.addWidget(QLabel(tr(self._lang, "lbl_vad_silence"), tab))
-        vad_row.addWidget(self.spin_vad_silence)
-        vad_row.addWidget(QLabel(tr(self._lang, "lbl_vad_min_speech"), tab))
-        vad_row.addWidget(self.spin_vad_min_speech)
-        vad_row.addWidget(QLabel(tr(self._lang, "lbl_vad_max_speech"), tab))
-        vad_row.addWidget(self.spin_vad_max_speech)
-        vad_row.addWidget(QLabel(tr(self._lang, "lbl_whisper_beam"), tab))
-        vad_row.addWidget(self.spin_beam_size)
-        form.addRow("Whisper / VAD:", vad_row)
+        vad_grid.addWidget(QLabel(tr(self._lang, "lbl_vad_silence"), tab), 0, 0)
+        vad_grid.addWidget(self.spin_vad_silence, 0, 1)
+        vad_grid.addWidget(QLabel(tr(self._lang, "lbl_vad_min_speech"), tab), 0, 2)
+        vad_grid.addWidget(self.spin_vad_min_speech, 0, 3)
+        vad_grid.addWidget(QLabel(tr(self._lang, "lbl_vad_max_speech"), tab), 1, 0)
+        vad_grid.addWidget(self.spin_vad_max_speech, 1, 1)
+        vad_grid.addWidget(QLabel(tr(self._lang, "lbl_whisper_beam"), tab), 1, 2)
+        vad_grid.addWidget(self.spin_beam_size, 1, 3)
+        form.addRow("Whisper / VAD:", vad_grid)
 
         speed_row = QHBoxLayout()
         self.btn_speed_test = QPushButton(tr(self._lang, "btn_speed_test"), tab)
@@ -498,7 +527,8 @@ class SettingsDialog(QDialog):
         form.addRow("", speed_row)
 
         v.addWidget(grp_cfg)
-        self._tabs.addTab(tab, tr(self._lang, "tab_models_speed"))
+        scroll.setWidget(tab)
+        self._tabs.addTab(scroll, tr(self._lang, "tab_models_speed"))
         self._refresh_catalog_table()
 
     # ------------------------------------------------------------------ Tab 4
@@ -569,6 +599,19 @@ class SettingsDialog(QDialog):
         self._refresh_corrections_table()
 
     # ------------------------------------------------------------------ Helpers
+    def _on_mode_tab1_changed(self, idx: int) -> None:
+        if hasattr(self, "combo_mode_tab3"):
+            self.combo_mode_tab3.blockSignals(True)
+            self.combo_mode_tab3.setCurrentIndex(idx)
+            self.combo_mode_tab3.blockSignals(False)
+        self._sync_mode_visibility()
+
+    def _on_mode_tab3_changed(self, idx: int) -> None:
+        self.combo_mode.blockSignals(True)
+        self.combo_mode.setCurrentIndex(idx)
+        self.combo_mode.blockSignals(False)
+        self._sync_mode_visibility()
+
     def _sync_mode_visibility(self) -> None:
         is_acc = self.combo_mode.currentData() == "accurate"
         self.lbl_mode_note.setVisible(is_acc)

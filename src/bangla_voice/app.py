@@ -115,6 +115,7 @@ class BanglaVoiceApp(QObject):
         self._act_toggle = QAction(self)
         self._act_show_bar = QAction(self)
         self._act_encoding = QAction(self)
+        self._act_switch_mode = QAction(self)
         self._act_review = QAction(self)
         self._act_settings = QAction(self)
         self._act_about = QAction(self)
@@ -123,6 +124,7 @@ class BanglaVoiceApp(QObject):
         self._act_toggle.triggered.connect(self.toggle_listening)
         self._act_show_bar.triggered.connect(self.toggle_floating_bar)
         self._act_encoding.triggered.connect(self.toggle_output_encoding)
+        self._act_switch_mode.triggered.connect(self.toggle_recognition_mode)
         self._act_review.triggered.connect(self.open_review)
         self._act_settings.triggered.connect(self.open_settings)
         self._act_about.triggered.connect(self.show_about)
@@ -131,6 +133,7 @@ class BanglaVoiceApp(QObject):
         self._menu.addAction(self._act_toggle)
         self._menu.addAction(self._act_show_bar)
         self._menu.addAction(self._act_encoding)
+        self._menu.addAction(self._act_switch_mode)
         self._menu.addAction(self._act_review)
         self._menu.addSeparator()
         self._menu.addAction(self._act_settings)
@@ -262,6 +265,9 @@ class BanglaVoiceApp(QObject):
         self._act_encoding.setText(
             tr(lang, "menu_encoding_bijoy" if self._cfg.output_encoding == "bijoy" else "menu_encoding_unicode")
         )
+        self._act_switch_mode.setText(
+            tr(lang, "menu_mode_accurate" if self._cfg.recognition_mode == "accurate" else "menu_mode_fast")
+        )
         self._act_review.setText(tr(lang, "menu_review"))
         self._act_settings.setText(tr(lang, "menu_settings"))
         self._act_about.setText(tr(lang, "menu_about"))
@@ -299,6 +305,33 @@ class BanglaVoiceApp(QObject):
                 tr(self._cfg.language, "app_title"),
                 tr(self._cfg.language, "bijoy_font_missing"),
             )
+
+    def toggle_recognition_mode(self) -> None:
+        if self._listening:
+            self.stop_listening()
+            if self._worker is not None:
+                self._worker.wait(2000)
+
+        target = "accurate" if self._cfg.recognition_mode != "accurate" else "fast"
+        if target == "accurate" and self._cfg.missing_whisper_mode_requirements():
+            if not self._offer_accurate_model_downloads():
+                return
+        elif target == "fast" and self._cfg.missing_model_files():
+            if not self._offer_fast_model_download() or self._cfg.missing_model_files():
+                return
+
+        self._cfg.recognition_mode = target
+        save_config(self._cfg)
+        self._refresh_ui_texts()
+        self._tray.showMessage(
+            tr(self._cfg.language, "app_title"),
+            tr(
+                self._cfg.language,
+                "notify_mode_accurate" if target == "accurate" else "notify_mode_fast",
+            ),
+            QSystemTrayIcon.MessageIcon.Information,
+            2500,
+        )
 
     def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason in (

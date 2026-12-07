@@ -41,7 +41,10 @@ from bangla_voice.model_manager import (  # noqa: E402
     _safe_extract_tar,
     compute_sha256,
     download_with_resume,
+    ensure_appdata_catalog,
+    format_download_error_message,
     install_catalog_entry,
+    is_placeholder_url,
     load_catalog,
     safe_extract_zip,
 )
@@ -419,6 +422,56 @@ class CoreTests(unittest.TestCase):
                     os.environ.pop("APPDATA", None)
                 else:
                     os.environ["APPDATA"] = old_appdata
+
+    def test_placeholder_url_detection_and_catalog_sync(self) -> None:
+        placeholder_url = (
+            "https://github.com/YOUR_GITHUB_USERNAME/YOUR_REPO_NAME/releases/download/models/whisper-bn-ct2-int8.zip"
+        )
+        real_url = "https://github.com/myuser/bangla-voice/releases/download/models/whisper-bn-ct2-int8.zip"
+        self.assertTrue(is_placeholder_url(placeholder_url))
+        self.assertFalse(is_placeholder_url(real_url))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            with self.assertRaises(ModelDownloadError) as ctx:
+                download_with_resume(placeholder_url, tmp_path / "m.zip.part")
+            self.assertEqual(ctx.exception.category, "placeholder_url")
+            self.assertIn("Convert Whisper model", format_download_error_message("en", "placeholder_url", placeholder_url))
+            self.assertIn("Convert Whisper model", format_download_error_message("bn", "placeholder_url", placeholder_url))
+
+            # Existing AppData catalog with placeholder URL gets upgraded from bundled real URL,
+            # while custom user URLs stay untouched.
+            appdata_cat = tmp_path / "appdata_catalog.json"
+            bundled_cat = tmp_path / "bundled_catalog.json"
+            appdata_cat.write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "models": [
+                            {"id": "whisper-bn-turbo-ct2-int8", "url": placeholder_url},
+                            {"id": "sherpa-bn-streaming", "url": "https://custom.example/sherpa.tar.bz2"},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            bundled_cat.write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "models": [
+                            {"id": "whisper-bn-turbo-ct2-int8", "url": real_url},
+                            {"id": "sherpa-bn-streaming", "url": "https://github.com/k2-fsa/sherpa-onnx/releases/x.tar.bz2"},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            ensure_appdata_catalog(target_path=appdata_cat, bundled_path=bundled_cat)
+            synced = json.loads(appdata_cat.read_text(encoding="utf-8"))
+            by_id = {m["id"]: m["url"] for m in synced["models"]}
+            self.assertEqual(by_id["whisper-bn-turbo-ct2-int8"], real_url)
+            self.assertEqual(by_id["sherpa-bn-streaming"], "https://custom.example/sherpa.tar.bz2")
 
 
 if __name__ == "__main__":

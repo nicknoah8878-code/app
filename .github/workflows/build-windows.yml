@@ -77,6 +77,20 @@ jobs:
             exit 1
           }
 
+      # 7b. Point Whisper catalog URL at this repository's GitHub Release before packaging
+      - name: Configure GitHub Release catalog URL for this repository
+        shell: pwsh
+        run: |
+          python - << 'PY'
+          import os
+          from pathlib import Path
+          repo = os.environ["GITHUB_REPOSITORY"]
+          p = Path("models_catalog.json")
+          text = p.read_text(encoding="utf-8")
+          p.write_text(text.replace("YOUR_GITHUB_USERNAME/YOUR_REPO_NAME", repo), encoding="utf-8")
+          print(f"Configured models_catalog.json for repository: {repo}")
+          PY
+
       # 8. Package the application in PyInstaller ONEDIR mode (faster launch, fewer AV false positives)
       - name: Build ONEDIR bundle with PyInstaller
         run: |
