@@ -19,10 +19,11 @@ import tarfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Optional
 
 from bangla_voice.config import (
@@ -442,13 +443,15 @@ def install_catalog_entry(
     if not url:
         raise ModelDownloadError("other", "Missing model download URL")
 
-    url_name = Path(urllib.request.url2pathname(url.split("?")[0])).name
+    parsed_path = urllib.parse.unquote(urllib.parse.urlparse(url).path)
+    url_name = PurePosixPath(parsed_path).name
     if entry.archive == "file":
         filename = entry.required_files[0] if entry.required_files else (url_name or f"{entry.id}.bin")
     elif entry.archive == "zip":
         filename = url_name if url_name.endswith(".zip") else f"{entry.id}.zip"
     else:
         filename = url_name or f"{entry.id}.tar.bz2"
+    filename = Path(filename).name or f"{entry.id}.bin"
 
     part_path = root / f"{entry.id}__{filename}.part"
     archive_path = root / f"{entry.id}__{filename}"
