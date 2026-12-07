@@ -43,8 +43,8 @@ const STEPS_BN = [
   },
   {
     step: '৩',
-    title: 'Actions থেকে সব মডেলসহ ইনস্টলার নিন',
-    body: 'GitHub Actions-এ Build Windows App শেষ হলে Artifacts থেকে BanglaVoiceTyping-Setup.exe নামিয়ে ইনস্টল করুন। Zipformer, Silero VAD ও Whisper — ৩টি মডেলই অ্যাপের ভেতর সেভ হয়ে আসবে (কোনো বাড়তি ডাউনলোড লাগবে না)।',
+    title: 'Actions থেকে ছোট ও দ্রুত ইনস্টলার নিন',
+    body: 'GitHub Actions-এ Build Windows App শেষ হলে Artifacts থেকে BanglaVoiceTyping-Setup.exe নামিয়ে ইনস্টল করুন। হালকা Zipformer ও Silero VAD মডেল অ্যাপের ভেতরেই সেভ হয়ে আসবে (বড় Whisper মডেল ছাড়াই ছোট সাইজে তৈরি হবে)।',
   },
 ];
 

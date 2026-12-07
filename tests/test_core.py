@@ -153,10 +153,11 @@ class CoreTests(unittest.TestCase):
             self.assertIn(token, iss_text, f"Missing clean uninstall rule: {token}")
 
         spec_text = (ROOT / "packaging" / "bangla_voice.spec").read_text(encoding="utf-8")
-        self.assertIn("whisper-bn-ct2-int8", spec_text)
+        self.assertIn("sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09", spec_text)
+        self.assertNotIn("whisper-bn-ct2-int8", spec_text)
         wf_text = (ROOT / ".github" / "workflows" / "build-windows.yml").read_text(encoding="utf-8")
-        self.assertIn("prepare-whisper-model", wf_text)
-        self.assertIn("models/whisper-bn-ct2-int8/model.bin", wf_text)
+        self.assertNotIn("prepare-whisper-model", wf_text)
+        self.assertNotIn("whisper-bn-ct2-int8", wf_text)
 
     def test_strings_have_matching_keys(self) -> None:
         bn_keys = set(STRINGS["bn"].keys())
@@ -169,17 +170,33 @@ class CoreTests(unittest.TestCase):
         cases = [
             ("আমি", "Avwg"),
             ("বাংলা", "evsjv"),
-            ("বাংলাদেশ", "evsjv\u2020`k"),
+            ("বাংলাদেশ", "evsjv\u2021`k"),
             ("আমার সোনার বাংলা", "Avgvi \u2020mvbvi evsjv"),
+            ("থেকে", "\u2020_\u2021K"),
+            ("হয়েছে", "n\u2021q\u2021Q"),
             ("পানি", "cvwb"),
-            ("বৈশাখ", "\u2030ekvL"),
-            ("ভালো", "fv\u2020jv"),
+            ("বৈশাখ", "\u02c6ekvL"),
+            ("কূকেকৈকী", "K\u201a\u2021K\u2030KKx"),
+            ("ভালো", "fv\u2021jv"),
             ("কৌশল", "\u2020K\u0160kj"),
-            ("কৃষি", "K\u201ewl"),
-            ("রবীন্দ্রনাথ", "iex\u203a`\u00abbv_"),
+            ("কৃষি", "K\u2026wl"),
+            ("রবীন্দ্রনাথ", "iex\u203a`\u00aabv_"),
             ("বিজ্ঞান", "we\u00c1vb"),
             ("কর্ম", "Kg\u00a9"),
-            ("স্বাধীন", "\u00af^vaxb"),
+            ("স্বাধীনতা", "\u00af^vaxbZv"),
+            ("সংস্কৃতি", "ms\u00af\u2039\u2026wZ"),
+            ("বক্তৃতা", "e\u00b3\u2026Zv"),
+            ("কিন্তু", "wK\u0161\u2018"),
+            ("আগন্তুক", "AvM\u0161\u2018K"),
+            ("র\u200d্যাব", "i\u00a8ve"),
+            ("স্প্\u200cল", "\u00afc&j"),
+            ("মন্ত্র", "g\u0161\u00bf"),
+            ("ন্ত্র্য", "\u0161\u00bf\u00a8"),
+            ("আক্কেল", "Av\u2021\u00b0j"),
+            ("উজ্জ্বল", "D\u00be\u00a1j"),
+            ("উচ্ছ্বাস", "D\u201dQ\u00a1vm"),
+            ("ব্রাহ্মণ", "e\u00aav\u00feY"),
+            ("মস্তিষ্ক", "gw\u00af\u2014\u00ae\u2039"),
         ]
         for uni, expected in cases:
             out = unicode_to_bijoy(uni)
@@ -194,6 +211,7 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(unicode_to_bijoy("Hello ১২৩।"), "Hello 123|")
         self.assertEqual(apply_output_encoding("আমি বাংলায়।", "unicode"), "আমি বাংলায়।")
         self.assertIn("U+2020", format_codepoints_hex("\u2020"))
+
 
     # -------------------- Part 2: Catalog, Safe Extraction, Resume, Whisper Pipeline --------------------
     def test_models_catalog_loads_validates_entries(self) -> None:

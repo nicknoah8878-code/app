@@ -29,8 +29,7 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
 CloseApplications=yes
 CloseApplicationsFilter=*.exe
-Compression=lzma2/fast
-SolidCompression=no
+Compression=lzma2
 WizardStyle=modern
 
 [Languages]
@@ -43,7 +42,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "startup"; Description: "Start Bangla Voice Typing automatically when Windows starts"; GroupDescription: "Startup options:"; Flags: unchecked
 
 [Files]
-; Includes BanglaVoiceTyping.exe, _internal\, runtime DLLs, bundled Zipformer + Silero VAD + Whisper models, icons, and fonts
+; Includes BanglaVoiceTyping.exe, _internal\, runtime DLLs, bundled Zipformer + Silero VAD models, icons, and fonts
 Source: "..\dist\BanglaVoiceTyping\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
