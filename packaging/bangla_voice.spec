@@ -46,12 +46,12 @@ for extra_pkg in ("_sounddevice_data", "ctranslate2", "faster_whisper", "onnxrun
     except Exception:
         pass
 
-# Bundle models_catalog.json (large Whisper model itself is NOT bundled; downloaded in-app)
+# Bundle models_catalog.json and all pre-prepared offline models
 catalog_src = REPO_ROOT / "models_catalog.json"
 if catalog_src.is_file():
     datas.append((str(catalog_src), "."))
 
-# Bundle downloaded Bengali streaming model and Silero VAD
+# Bundle downloaded Bengali streaming model, Silero VAD, and converted Whisper model
 model_src = REPO_ROOT / "models" / "sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09"
 if model_src.is_dir():
     datas.append((str(model_src), "models/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09"))
@@ -59,6 +59,10 @@ if model_src.is_dir():
 vad_src = REPO_ROOT / "models" / "silero-vad"
 if vad_src.is_dir():
     datas.append((str(vad_src), "models/silero-vad"))
+
+whisper_src = REPO_ROOT / "models" / "whisper-bn-ct2-int8"
+if whisper_src.is_dir():
+    datas.append((str(whisper_src), "models/whisper-bn-ct2-int8"))
 
 for asset_dir in ("icons", "fonts", "test_wav"):
     src_dir = REPO_ROOT / "assets" / asset_dir

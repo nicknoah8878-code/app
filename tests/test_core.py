@@ -152,6 +152,12 @@ class CoreTests(unittest.TestCase):
         ):
             self.assertIn(token, iss_text, f"Missing clean uninstall rule: {token}")
 
+        spec_text = (ROOT / "packaging" / "bangla_voice.spec").read_text(encoding="utf-8")
+        self.assertIn("whisper-bn-ct2-int8", spec_text)
+        wf_text = (ROOT / ".github" / "workflows" / "build-windows.yml").read_text(encoding="utf-8")
+        self.assertIn("prepare-whisper-model", wf_text)
+        self.assertIn("models/whisper-bn-ct2-int8/model.bin", wf_text)
+
     def test_strings_have_matching_keys(self) -> None:
         bn_keys = set(STRINGS["bn"].keys())
         en_keys = set(STRINGS["en"].keys())

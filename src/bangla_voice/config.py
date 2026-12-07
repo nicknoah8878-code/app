@@ -224,6 +224,13 @@ class AppConfig:
     def resolved_model_dir(self) -> Path:
         candidate = Path(self.model_dir)
         if candidate.is_absolute():
+            if all((candidate / name).is_file() for name in self.required_model_filenames()):
+                return candidate
+            fallback_rel = Path(f"models/{DEFAULT_MODEL_FOLDER}")
+            for root in get_resource_roots():
+                mdir = root / fallback_rel
+                if all((mdir / name).is_file() for name in self.required_model_filenames()):
+                    return mdir
             return candidate
         for root in get_resource_roots():
             mdir = root / candidate
@@ -240,6 +247,13 @@ class AppConfig:
     def resolved_vad_model_dir(self) -> Path:
         candidate = Path(self.vad_model_dir)
         if candidate.is_absolute():
+            if (candidate / "silero_vad.onnx").is_file():
+                return candidate
+            fallback_rel = Path(f"models/{DEFAULT_VAD_FOLDER}")
+            for root in get_resource_roots():
+                mdir = root / fallback_rel
+                if (mdir / "silero_vad.onnx").is_file():
+                    return mdir
             return candidate
         for root in get_resource_roots():
             mdir = root / candidate
@@ -253,6 +267,13 @@ class AppConfig:
     def resolved_whisper_model_dir(self) -> Path:
         candidate = Path(self.whisper_model_dir)
         if candidate.is_absolute():
+            if (candidate / "model.bin").is_file():
+                return candidate
+            fallback_rel = Path(f"models/{DEFAULT_WHISPER_FOLDER}")
+            for root in get_resource_roots():
+                mdir = root / fallback_rel
+                if (mdir / "model.bin").is_file():
+                    return mdir
             return candidate
         for root in get_resource_roots():
             mdir = root / candidate

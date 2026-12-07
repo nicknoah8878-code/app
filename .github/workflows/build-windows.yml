@@ -9,12 +9,126 @@ on:
       - "v*"
   workflow_dispatch:
 
-# Needed so softprops/action-gh-release can attach the installer to a GitHub Release on v* tags
+# Needed so gh release can publish models & attach installers on v* tags
 permissions:
   contents: write
 
 jobs:
+  # Job 1: Ensure the converted Bengali Whisper (CTranslate2 int8) archive exists on GitHub Releases.
+  # Runs in ~2 seconds when already published; converts & publishes once automatically on first build.
+  prepare-whisper-model:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check if Whisper model archive already exists in Release 'models'
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view models --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "whisper-bn-ct2-int8.zip"; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Whisper archive already published in Release 'models'."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Whisper archive not found in Release 'models'; converting now..."
+          fi
+
+      - name: Set up Python 3.11
+        if: steps.check.outputs.exists != 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Install Whisper conversion dependencies
+        if: steps.check.outputs.exists != 'true'
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install ctranslate2==4.5.0 transformers==4.49.0 sentencepiece faster-whisper==1.1.1 huggingface_hub
+
+      - name: Convert mozilla-ai/whisper-large-v3-turbo-bn to CTranslate2 int8
+        if: steps.check.outputs.exists != 'true'
+        run: |
+          python - << 'PY'
+          import shutil
+          import subprocess
+          from pathlib import Path
+          from huggingface_hub import snapshot_download
+
+          hf_model = "mozilla-ai/whisper-large-v3-turbo-bn"
+          out_dir = Path("whisper-ct2")
+
+          src_dir = Path(snapshot_download(repo_id=hf_model))
+          copy_candidates = ["tokenizer.json", "preprocessor_config.json", "vocabulary.json", "vocabulary.txt"]
+          present_copy = [name for name in copy_candidates if (src_dir / name).is_file()]
+
+          cmd = [
+              "ct2-transformers-converter",
+              "--model", str(src_dir),
+              "--output_dir", str(out_dir),
+              "--quantization", "int8",
+              "--force",
+          ]
+          if present_copy:
+              cmd += ["--copy_files", *present_copy]
+
+          subprocess.run(cmd, check=True)
+
+          if not (out_dir / "vocabulary.json").is_file() and not (out_dir / "vocabulary.txt").is_file():
+              for name in ("vocabulary.json", "vocabulary.txt", "vocab.json"):
+                  if (src_dir / name).is_file():
+                      dst_name = "vocabulary.json" if name == "vocab.json" else name
+                      shutil.copy2(src_dir / name, out_dir / dst_name)
+                      break
+
+          print("Converted Whisper folder contents:", sorted(p.name for p in out_dir.iterdir()))
+          PY
+
+      - name: Smoke test converted Whisper model
+        if: steps.check.outputs.exists != 'true'
+        run: |
+          python - << 'PY'
+          import numpy as np
+          from faster_whisper import WhisperModel
+
+          model = WhisperModel("whisper-ct2", device="cpu", compute_type="int8")
+          silence = np.zeros(16000, dtype=np.float32)
+          segments, _info = model.transcribe(
+              silence,
+              language="bn",
+              task="transcribe",
+              vad_filter=False,
+              condition_on_previous_text=False,
+          )
+          _ = list(segments)
+          print("Whisper smoke test passed.")
+          PY
+
+      - name: Zip and publish Whisper model to Release 'models'
+        if: steps.check.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python - << 'PY'
+          import zipfile
+          from pathlib import Path
+
+          out_zip = Path("whisper-bn-ct2-int8.zip").resolve()
+          src_dir = Path("whisper-ct2").resolve()
+          with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as zf:
+              for f in sorted(src_dir.iterdir()):
+                  if f.is_file():
+                      zf.write(f, arcname=f.name)
+          print(f"Created {out_zip} ({out_zip.stat().st_size / (1024*1024):.1f} MB)")
+          PY
+          if ! gh release view models --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release create models --repo "${GITHUB_REPOSITORY}" --title "Speech Models (models)" --notes "Pre-converted offline speech models for Bangla Voice Typing."
+          fi
+          gh release upload models "whisper-bn-ct2-int8.zip" --repo "${GITHUB_REPOSITORY}" --clobber
+
+  # Job 2: Build Windows installer & portable ZIP with ALL 3 offline models bundled inside
   build-windows:
+    needs: prepare-whisper-model
     runs-on: windows-latest
 
     steps:
@@ -36,27 +150,46 @@ jobs:
           pip install -r requirements.txt
           pip install pyinstaller==6.13.0
 
-      # 4. Run full pure-Python & unit test suite (Bijoy, catalog, safe extraction, resume, Whisper pipeline, corrections, dataset)
+      # 4. Run full pure-Python & unit test suite
       - name: Run pytest test suite
         shell: pwsh
         run: |
           $env:PYTHONPATH = "src"
           pytest -v tests
 
-      # 5. Cache bundled models (sherpa streaming model + silero_vad.onnx; Whisper model stays excluded)
-      - name: Cache Bengali sherpa-onnx and Silero VAD models
+      # 5. Cache all 3 offline models (Zipformer + Silero VAD + Whisper)
+      - name: Cache all Bengali ASR and VAD models
         id: cache-model
         uses: actions/cache@v6
         with:
           path: |
             models/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09
             models/silero-vad
-          key: bn-models-v2-sherpa-vad
+            models/whisper-bn-ct2-int8
+          key: bn-models-v3-all
 
-      # 5b. Download and verify bundled models if missing
+      # 5b. Download Zipformer and Silero VAD if missing from cache
       - name: Download bundled models (sherpa + silero-vad)
         run: |
           python scripts/download_model.py
+
+      # 5c. Download & unpack pre-converted Whisper model from Release 'models' so it is bundled offline
+      - name: Download and unpack bundled Whisper model
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if (-not (Test-Path "models/whisper-bn-ct2-int8/model.bin")) {
+            New-Item -ItemType Directory -Force -Path "models/whisper-bn-ct2-int8" | Out-Null
+            gh release download models --repo "$env:GITHUB_REPOSITORY" --pattern "whisper-bn-ct2-int8.zip" --dir "models" --clobber
+            Expand-Archive -Path "models/whisper-bn-ct2-int8.zip" -DestinationPath "models/whisper-bn-ct2-int8" -Force
+            Remove-Item "models/whisper-bn-ct2-int8.zip" -Force
+          }
+          if (-not (Test-Path "models/whisper-bn-ct2-int8/model.bin")) {
+            Write-Error "Bundled Whisper model.bin missing after download/extract."
+            exit 1
+          }
+          Write-Host "All 3 models verified ready for bundling."
 
       # 6. Generate Windows .ico and tray .png icon files
       - name: Generate application icons
@@ -89,7 +222,7 @@ jobs:
           [System.IO.File]::WriteAllText($p, $updated, (New-Object System.Text.UTF8Encoding($false)))
           Write-Host "Configured models_catalog.json for: $repo"
 
-      # 8. Package the application in PyInstaller ONEDIR mode (faster launch, fewer AV false positives)
+      # 8. Package the application in PyInstaller ONEDIR mode with all 3 models bundled
       - name: Build ONEDIR bundle with PyInstaller
         run: |
           pyinstaller --noconfirm --clean packaging/bangla_voice.spec
@@ -114,7 +247,7 @@ jobs:
       - name: Create portable ZIP
         shell: pwsh
         run: |
-          Compress-Archive -Path "dist/BanglaVoiceTyping/*" -DestinationPath "dist/BanglaVoiceTyping-Portable-win64.zip" -Force
+          Compress-Archive -Path "dist/BanglaVoiceTyping/*" -DestinationPath "dist/BanglaVoiceTyping-Portable-win64.zip" -CompressionLevel Fastest -Force
 
       # 10. Install Inno Setup and compile the per-user Windows installer
       - name: Install Inno Setup and compile installer
