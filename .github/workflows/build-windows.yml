@@ -42,18 +42,35 @@ jobs:
       - name: Install Whisper conversion dependencies
         if: steps.check.outputs.exists != 'true'
         run: |
+          sudo apt-get update
+          sudo apt-get install -y patchelf
           python -m pip install --upgrade pip
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install ctranslate2==4.5.0 transformers==4.49.0 sentencepiece faster-whisper==1.1.1 huggingface_hub
+          python - << 'PY'
+          import subprocess
+          import sysconfig
+          from pathlib import Path
+
+          for key in ("purelib", "platlib"):
+              root = Path(sysconfig.get_paths()[key])
+              for so_file in list(root.glob("ctranslate2*/**/*.so*")) + list(root.glob("ctranslate2*.libs/**/*.so*")):
+                  if so_file.is_file() and not so_file.is_symlink():
+                      print("Clearing execstack on:", so_file)
+                      subprocess.run(["patchelf", "--clear-execstack", str(so_file)], check=False)
+          PY
 
       - name: Convert mozilla-ai/whisper-large-v3-turbo-bn to CTranslate2 int8
         if: steps.check.outputs.exists != 'true'
+        env:
+          GLIBC_TUNABLES: glibc.rtld.execstack=2
         run: |
           python - << 'PY'
           import shutil
           import subprocess
           from pathlib import Path
           from huggingface_hub import snapshot_download
+          from transformers import AutoTokenizer
 
           hf_model = "mozilla-ai/whisper-large-v3-turbo-bn"
           out_dir = Path("whisper-ct2")
@@ -74,6 +91,17 @@ jobs:
 
           subprocess.run(cmd, check=True)
 
+          # Generate tokenizer.json via fast tokenizer if upstream repo only provides vocab.json + merges.txt
+          if not (out_dir / "tokenizer.json").is_file():
+              tok_tmp = out_dir / "_tok_tmp"
+              tok = AutoTokenizer.from_pretrained(str(src_dir), use_fast=True)
+              tok.save_pretrained(str(tok_tmp))
+              if (tok_tmp / "tokenizer.json").is_file():
+                  shutil.move(str(tok_tmp / "tokenizer.json"), str(out_dir / "tokenizer.json"))
+              elif getattr(tok, "backend_tokenizer", None) is not None:
+                  tok.backend_tokenizer.save(str(out_dir / "tokenizer.json"))
+              shutil.rmtree(tok_tmp, ignore_errors=True)
+
           if not (out_dir / "vocabulary.json").is_file() and not (out_dir / "vocabulary.txt").is_file():
               for name in ("vocabulary.json", "vocabulary.txt", "vocab.json"):
                   if (src_dir / name).is_file():
@@ -86,6 +114,8 @@ jobs:
 
       - name: Smoke test converted Whisper model
         if: steps.check.outputs.exists != 'true'
+        env:
+          GLIBC_TUNABLES: glibc.rtld.execstack=2
         run: |
           python - << 'PY'
           import numpy as np
