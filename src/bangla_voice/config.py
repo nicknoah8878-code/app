@@ -1,7 +1,8 @@
-"""Configuration, path resolution, logging, and Windows startup management."""
+"""Configuration, path resolution, RAM detection, logging, and Windows startup."""
 
 from __future__ import annotations
 
+import ctypes
 import json
 import logging
 import os
@@ -18,6 +19,9 @@ DEFAULT_MODEL_URL = (
     "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
     f"asr-models/{DEFAULT_MODEL_FOLDER}.tar.bz2"
 )
+DEFAULT_VAD_FOLDER = "silero-vad"
+DEFAULT_WHISPER_ID = "whisper-bn-turbo-ct2-int8"
+DEFAULT_WHISPER_FOLDER = "whisper-bn-ct2-int8"
 
 # Endpoint presets: (rule1_min_trailing_silence, rule2_min_trailing_silence, rule3_min_utterance_length)
 ENDPOINT_PRESETS: dict[str, tuple[float, float, float]] = {
@@ -47,6 +51,23 @@ def get_appdata_models_dir() -> Path:
 def get_config_path() -> Path:
     """Return the path to config.json inside AppData."""
     return get_app_data_dir() / "config.json"
+
+
+def get_catalog_path() -> Path:
+    """Return the editable user catalog path inside AppData."""
+    return get_app_data_dir() / "models_catalog.json"
+
+
+def get_corrections_path() -> Path:
+    """Return the corrections dictionary path inside AppData."""
+    return get_app_data_dir() / "corrections.json"
+
+
+def get_dataset_dir() -> Path:
+    """Return %APPDATA%\\BanglaVoiceTyping\\dataset and ensure it exists."""
+    target = get_app_data_dir() / "dataset"
+    target.mkdir(parents=True, exist_ok=True)
+    return target
 
 
 def get_log_path() -> Path:
@@ -93,17 +114,54 @@ def default_num_threads() -> int:
     return max(1, min(4, cores))
 
 
+class _MEMORYSTATUSEX(ctypes.Structure):
+    _fields_ = [
+        ("dwLength", ctypes.c_uint32),
+        ("dwMemoryLoad", ctypes.c_uint32),
+        ("ullTotalPhys", ctypes.c_uint64),
+        ("ullAvailPhys", ctypes.c_uint64),
+        ("ullTotalPageFile", ctypes.c_uint64),
+        ("ullAvailPageFile", ctypes.c_uint64),
+        ("ullTotalVirtual", ctypes.c_uint64),
+        ("ullAvailVirtual", ctypes.c_uint64),
+        ("sullAvailExtendedVirtual", ctypes.c_uint64),
+    ]
+
+
+def get_installed_ram_gb() -> float:
+    """Detect installed physical RAM in gigabytes using GlobalMemoryStatusEx on Windows."""
+    if sys.platform == "win32":
+        try:
+            stat = _MEMORYSTATUSEX()
+            stat.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+                return round(stat.ullTotalPhys / (1024 ** 3), 2)
+        except Exception:
+            pass
+    meminfo = Path("/proc/meminfo")
+    if meminfo.is_file():
+        try:
+            for line in meminfo.read_text(encoding="utf-8", errors="ignore").splitlines():
+                if line.startswith("MemTotal:"):
+                    kb = int(line.split()[1])
+                    return round(kb / (1024 ** 2), 2)
+        except Exception:
+            pass
+    return 0.0
+
+
 @dataclass
 class AppConfig:
     """Persistent user configuration."""
 
     language: str = "bn"  # "bn" or "en"
+    recognition_mode: str = "fast"  # "fast" (sherpa-onnx streaming) or "accurate" (Whisper + VAD)
     hotkey: str = "Ctrl+Alt+B"
     mic_device_index: Optional[int] = None
     mic_device_name: str = ""
     typing_method: str = "unicode"  # "unicode" or "clipboard"
     output_encoding: str = "unicode"  # "unicode" or "bijoy"
-    live_word_typing: bool = True  # Type stable completed words live while speaking
+    live_word_typing: bool = True  # Type stable completed words live while speaking (Mode A)
     trailing_space: bool = True
     start_with_windows: bool = False
 
@@ -111,7 +169,7 @@ class AppConfig:
     overlay_x: Optional[int] = None
     overlay_y: Optional[int] = None
 
-    # Model configuration (swappable without code changes)
+    # Mode A (sherpa-onnx streaming) model configuration
     model_dir: str = f"models/{DEFAULT_MODEL_FOLDER}"
     model_download_url: str = DEFAULT_MODEL_URL
     encoder_file: str = "encoder.onnx"
@@ -119,6 +177,21 @@ class AppConfig:
     joiner_file: str = "joiner.onnx"
     tokens_file: str = "tokens.txt"
     model_type: str = "zipformer2"
+
+    # Mode B (Whisper + Silero VAD) configuration
+    whisper_model_id: str = DEFAULT_WHISPER_ID
+    whisper_model_dir: str = f"models/{DEFAULT_WHISPER_FOLDER}"
+    vad_model_dir: str = f"models/{DEFAULT_VAD_FOLDER}"
+    vad_min_silence_sec: float = 0.6
+    vad_min_speech_sec: float = 0.25
+    vad_max_speech_sec: float = 28.0
+    whisper_beam_size: int = 5
+    whisper_initial_prompt: str = ""
+    whisper_min_avg_logprob: float = -1.2
+    whisper_max_no_speech_prob: float = 0.75
+
+    # Part 3: Local-only opt-in training sample saving
+    save_training_samples: bool = False
 
     # Inference & endpoint detection
     num_threads: int = 0  # 0 means auto -> min(4, CPU cores)
@@ -159,10 +232,48 @@ class AppConfig:
         return resolve_resource_path(self.model_dir)
 
     def missing_model_files(self) -> list[str]:
-        """Return list of missing required model file paths."""
+        """Return list of missing required sherpa-onnx streaming model file paths."""
         mdir = self.resolved_model_dir()
         required = [mdir / name for name in self.required_model_filenames()]
         return [str(p) for p in required if not p.is_file()]
+
+    def resolved_vad_model_dir(self) -> Path:
+        candidate = Path(self.vad_model_dir)
+        if candidate.is_absolute():
+            return candidate
+        for root in get_resource_roots():
+            mdir = root / candidate
+            if (mdir / "silero_vad.onnx").is_file():
+                return mdir
+        return resolve_resource_path(self.vad_model_dir)
+
+    def resolved_vad_file(self) -> Path:
+        return self.resolved_vad_model_dir() / "silero_vad.onnx"
+
+    def resolved_whisper_model_dir(self) -> Path:
+        candidate = Path(self.whisper_model_dir)
+        if candidate.is_absolute():
+            return candidate
+        for root in get_resource_roots():
+            mdir = root / candidate
+            if (mdir / "model.bin").is_file():
+                return mdir
+        return resolve_resource_path(self.whisper_model_dir)
+
+    def missing_whisper_mode_requirements(self) -> list[str]:
+        """Return missing model IDs ('silero-vad', whisper_model_id) for Accurate Mode."""
+        missing: list[str] = []
+        if not self.resolved_vad_file().is_file():
+            missing.append("silero-vad")
+        wdir = self.resolved_whisper_model_dir()
+        base_ok = all(
+            (wdir / name).is_file()
+            for name in ("model.bin", "config.json", "tokenizer.json", "preprocessor_config.json")
+        )
+        vocab_ok = (wdir / "vocabulary.json").is_file() or (wdir / "vocabulary.txt").is_file()
+        if not (base_ok and vocab_ok):
+            missing.append(self.whisper_model_id or DEFAULT_WHISPER_ID)
+        return missing
 
 
 def load_config() -> AppConfig:
@@ -182,6 +293,12 @@ def load_config() -> AppConfig:
             cfg.model_download_url = DEFAULT_MODEL_URL
         if cfg.output_encoding not in ("unicode", "bijoy"):
             cfg.output_encoding = "unicode"
+        if cfg.recognition_mode not in ("fast", "accurate"):
+            cfg.recognition_mode = "fast"
+        cfg.vad_max_speech_sec = max(5.0, min(28.0, float(cfg.vad_max_speech_sec)))
+        cfg.vad_min_silence_sec = max(0.2, min(5.0, float(cfg.vad_min_silence_sec)))
+        cfg.vad_min_speech_sec = max(0.1, min(3.0, float(cfg.vad_min_speech_sec)))
+        cfg.whisper_beam_size = max(1, min(10, int(cfg.whisper_beam_size)))
         return cfg
     except Exception as exc:
         logging.getLogger(__name__).warning("Failed to load config.json (%s); using defaults.", exc)
@@ -199,12 +316,12 @@ def save_config(cfg: AppConfig) -> None:
 
 
 def setup_logging() -> logging.Logger:
-    """Configure rotating UTF-8 file logging in AppData."""
+    """Configure rotating UTF-8 file logging in AppData (DEBUG to file for Bijoy/ASR diagnostics)."""
     logger = logging.getLogger("bangla_voice")
     if logger.handlers:
         return logger
 
-    logger.setLevel(logging.INFO)
+    logger.setLevel(logging.DEBUG)
     fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 
     file_handler = RotatingFileHandler(
@@ -213,11 +330,13 @@ def setup_logging() -> logging.Logger:
         backupCount=3,
         encoding="utf-8",
     )
+    file_handler.setLevel(logging.DEBUG)
     file_handler.setFormatter(fmt)
     logger.addHandler(file_handler)
 
     if sys.stderr is not None:
         stream_handler = logging.StreamHandler(sys.stderr)
+        stream_handler.setLevel(logging.INFO)
         stream_handler.setFormatter(fmt)
         logger.addHandler(stream_handler)
 

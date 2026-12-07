@@ -1,6 +1,7 @@
-# Pinned dependencies verified for Python 3.11 on Windows 10/11 (64-bit)
+# Pinned dependencies verified for Python 3.11 on Windows 10/11 (64-bit, CPU-only)
 sherpa-onnx==1.13.8
+faster-whisper==1.1.1
 PySide6==6.8.3
 sounddevice==0.5.3
 numpy==2.2.6
-bijoy2unicode==0.1.1
+pytest==8.3.5

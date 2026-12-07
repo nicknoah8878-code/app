@@ -1,0 +1,166 @@
+name: Convert Whisper model
+
+# Manual trigger only ("Run workflow" button in GitHub Actions)
+on:
+  workflow_dispatch:
+    inputs:
+      hf_model:
+        description: "Hugging Face Whisper model ID to convert"
+        required: true
+        default: "mozilla-ai/whisper-large-v3-turbo-bn"
+        type: string
+      quantization:
+        description: "CTranslate2 quantization type"
+        required: true
+        default: "int8"
+        type: string
+      release_tag:
+        description: "GitHub Release tag where the converted ZIP is uploaded"
+        required: true
+        default: "models"
+        type: string
+      asset_name:
+        description: "Output ZIP filename attached to the Release"
+        required: true
+        default: "whisper-bn-ct2-int8.zip"
+        type: string
+
+# Required so gh release can create the tag release and upload the ZIP asset
+permissions:
+  contents: write
+
+jobs:
+  convert-whisper:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Check out the repository
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      # 2. Set up Python 3.11 on Ubuntu
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      # 3. Install CPU-only PyTorch and Whisper/CTranslate2 conversion packages
+      - name: Install conversion and smoke-test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install ctranslate2==4.5.0 transformers==4.49.0 sentencepiece faster-whisper==1.1.1 huggingface_hub
+
+      # 4. Download the Hugging Face Whisper model and convert it to CTranslate2 format
+      - name: Convert Hugging Face Whisper model to CTranslate2
+        run: |
+          python - << 'PY'
+          import os
+          import shutil
+          import subprocess
+          from pathlib import Path
+          from huggingface_hub import snapshot_download
+
+          hf_model = os.environ["HF_MODEL"]
+          quant = os.environ["QUANTIZATION"]
+          out_dir = Path("whisper-ct2")
+
+          # Download snapshot first so we can check which auxiliary tokenizer/vocab files exist
+          src_dir = Path(snapshot_download(repo_id=hf_model))
+          copy_candidates = ["tokenizer.json", "preprocessor_config.json", "vocabulary.json", "vocabulary.txt"]
+          present_copy = [name for name in copy_candidates if (src_dir / name).is_file()]
+          print("Auxiliary files present in HF snapshot:", present_copy)
+
+          cmd = [
+              "ct2-transformers-converter",
+              "--model", str(src_dir),
+              "--output_dir", str(out_dir),
+              "--quantization", quant,
+              "--force",
+          ]
+          if present_copy:
+              cmd += ["--copy_files", *present_copy]
+
+          print("Running:", " ".join(cmd))
+          subprocess.run(cmd, check=True)
+
+          # Ensure at least vocabulary.txt or vocabulary.json exists if converter skipped it
+          if not (out_dir / "vocabulary.json").is_file() and not (out_dir / "vocabulary.txt").is_file():
+              for name in ("vocabulary.json", "vocabulary.txt", "vocab.json"):
+                  if (src_dir / name).is_file():
+                      dst_name = "vocabulary.json" if name == "vocab.json" else name
+                      shutil.copy2(src_dir / name, out_dir / dst_name)
+                      break
+
+          print("Converted folder contents:", sorted(p.name for p in out_dir.iterdir()))
+          PY
+        env:
+          HF_MODEL: ${{ inputs.hf_model }}
+          QUANTIZATION: ${{ inputs.quantization }}
+
+      # 5. Smoke test: verify faster-whisper loads the converted folder cleanly and runs on 1s of silence
+      - name: Smoke test converted model with faster-whisper
+        run: |
+          python - << 'PY'
+          import numpy as np
+          from faster_whisper import WhisperModel
+
+          model = WhisperModel("whisper-ct2", device="cpu", compute_type="int8")
+          silence = np.zeros(16000, dtype=np.float32)
+          segments, info = model.transcribe(
+              silence,
+              language="bn",
+              task="transcribe",
+              vad_filter=False,
+              condition_on_previous_text=False,
+          )
+          _ = list(segments)
+          print("Smoke test passed. Language detected/configured:", info.language)
+          PY
+
+      # 6. Zip the model files directly at the archive root (no extra parent folder)
+      - name: Package converted model into ZIP
+        run: |
+          python - << 'PY'
+          import os
+          import zipfile
+          from pathlib import Path
+
+          out_zip = Path(os.environ["ASSET_NAME"]).resolve()
+          src_dir = Path("whisper-ct2").resolve()
+          with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+              for f in sorted(src_dir.iterdir()):
+                  if f.is_file():
+                      zf.write(f, arcname=f.name)
+          print(f"Created {out_zip} ({out_zip.stat().st_size / (1024*1024):.1f} MB)")
+          PY
+        env:
+          ASSET_NAME: ${{ inputs.asset_name }}
+
+      # 7. Create the target GitHub Release if missing and upload/replace the ZIP asset
+      - name: Upload ZIP asset to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag }}
+          ASSET: ${{ inputs.asset_name }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Speech Models ($TAG)" --notes "Pre-converted offline speech models for Bangla Voice Typing. Check upstream model licenses before redistributing."
+          fi
+          gh release upload "$TAG" "$ASSET" --clobber
+
+      # 8. Print the final asset download URL to the job log and workflow summary
+      - name: Print download URL
+        env:
+          TAG: ${{ inputs.release_tag }}
+          ASSET: ${{ inputs.asset_name }}
+        run: |
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${ASSET}"
+          echo "Converted Whisper model download URL: $URL"
+          {
+            echo "## Converted Whisper Model Ready"
+            echo ""
+            echo "Copy this URL into **Settings → Models & Speed → Model Download URL** (or \`%APPDATA%\\BanglaVoiceTyping\\models_catalog.json\`):"
+            echo ""
+            echo "\`$URL\`"
+          } >> "$GITHUB_STEP_SUMMARY"

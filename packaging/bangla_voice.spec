@@ -11,47 +11,43 @@ datas = []
 binaries = []
 hiddenimports = []
 
-# Collect sherpa-onnx native DLLs, python bindings, and data files
-s_datas, s_binaries, s_hidden = collect_all("sherpa_onnx")
-datas += s_datas
-binaries += s_binaries
-hiddenimports += s_hidden
+# Collect sherpa-onnx, faster-whisper, ctranslate2, tokenizers, and onnxruntime native libs/data
+for pkg in ("sherpa_onnx", "faster_whisper", "ctranslate2", "tokenizers", "onnxruntime", "sounddevice"):
+    try:
+        p_datas, p_binaries, p_hidden = collect_all(pkg)
+        datas += p_datas
+        binaries += p_binaries + collect_dynamic_libs(pkg)
+        hiddenimports += p_hidden
+    except Exception:
+        pass
 
-# Collect sounddevice and its Windows PortAudio DLL package (_sounddevice_data)
-sd_datas, sd_binaries, sd_hidden = collect_all("sounddevice")
-datas += sd_datas
-binaries += sd_binaries + collect_dynamic_libs("sounddevice")
-hiddenimports += sd_hidden
+for extra_pkg in ("_sounddevice_data", "ctranslate2", "faster_whisper", "onnxruntime"):
+    try:
+        datas += collect_data_files(extra_pkg)
+        binaries += collect_dynamic_libs(extra_pkg)
+    except Exception:
+        pass
 
-try:
-    datas += collect_data_files("_sounddevice_data")
-    binaries += collect_dynamic_libs("_sounddevice_data")
-except Exception:
-    pass
+# Bundle models_catalog.json (large Whisper model itself is NOT bundled; downloaded in-app)
+catalog_src = REPO_ROOT / "models_catalog.json"
+if catalog_src.is_file():
+    datas.append((str(catalog_src), "."))
 
-# Collect bijoy2unicode package for Unicode -> Bijoy (SutonnyMJ) conversion
-try:
-    b_datas, b_binaries, b_hidden = collect_all("bijoy2unicode")
-    datas += b_datas
-    binaries += b_binaries
-    hiddenimports += b_hidden
-except Exception:
-    pass
-
-# Bundle downloaded Bengali model folder, icons, and fonts
+# Bundle downloaded Bengali streaming model and Silero VAD
 model_src = REPO_ROOT / "models" / "sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09"
 if model_src.is_dir():
     datas.append((str(model_src), "models/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09"))
 
-icons_src = REPO_ROOT / "assets" / "icons"
-if icons_src.is_dir():
-    datas.append((str(icons_src), "assets/icons"))
+vad_src = REPO_ROOT / "models" / "silero-vad"
+if vad_src.is_dir():
+    datas.append((str(vad_src), "models/silero-vad"))
 
-fonts_src = REPO_ROOT / "assets" / "fonts"
-if fonts_src.is_dir():
-    datas.append((str(fonts_src), "assets/fonts"))
+for asset_dir in ("icons", "fonts", "test_wav"):
+    src_dir = REPO_ROOT / "assets" / asset_dir
+    if src_dir.is_dir():
+        datas.append((str(src_dir), f"assets/{asset_dir}"))
 
-icon_file = icons_src / "app.ico"
+icon_file = REPO_ROOT / "assets" / "icons" / "app.ico"
 version_file = SPEC_DIR / "version_info.txt"
 
 a = Analysis(

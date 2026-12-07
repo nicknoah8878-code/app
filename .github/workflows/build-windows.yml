@@ -29,33 +29,41 @@ jobs:
           python-version: "3.11"
           cache: "pip"
 
-      # 3. Install pinned runtime dependencies and PyInstaller
+      # 3. Install pinned runtime dependencies, pytest, and PyInstaller
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install pyinstaller==6.13.0
 
-      # 4. Cache the downloaded Bengali speech model across workflow runs
-      - name: Cache Bengali sherpa-onnx model
+      # 4. Run full pure-Python & unit test suite (Bijoy, catalog, safe extraction, resume, Whisper pipeline, corrections, dataset)
+      - name: Run pytest test suite
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "src"
+          pytest -v tests
+
+      # 5. Cache bundled models (sherpa streaming model + silero_vad.onnx; Whisper model stays excluded)
+      - name: Cache Bengali sherpa-onnx and Silero VAD models
         id: cache-model
         uses: actions/cache@v6
         with:
-          path: models/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09
-          key: sherpa-bn-vosk-2026-02-09
+          path: |
+            models/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09
+            models/silero-vad
+          key: bn-models-v2-sherpa-vad
 
-      # 4b. Download and extract the model if it was not restored from cache (fail build on error)
-      - name: Download Bengali model
-        if: steps.cache-model.outputs.cache-hit != 'true'
+      # 5b. Download and verify bundled models if missing
+      - name: Download bundled models (sherpa + silero-vad)
         run: |
           python scripts/download_model.py
 
-      # 5. Generate Windows .ico and tray .png icon files
+      # 6. Generate Windows .ico and tray .png icon files
       - name: Generate application icons
         run: |
           python scripts/generate_icons.py
 
-      # 6. Smoke test: load the bundled model and verify non-empty Bengali transcription on test WAV
+      # 7. Smoke test: load the bundled sherpa model and verify non-empty Bengali transcription on test WAV
       - name: Run CLI transcription smoke test
         shell: pwsh
         run: |
@@ -69,18 +77,18 @@ jobs:
             exit 1
           }
 
-      # 7. Package the application in PyInstaller ONEDIR mode (faster launch, fewer AV false positives)
+      # 8. Package the application in PyInstaller ONEDIR mode (faster launch, fewer AV false positives)
       - name: Build ONEDIR bundle with PyInstaller
         run: |
           pyinstaller --noconfirm --clean packaging/bangla_voice.spec
 
-      # 8. Create a portable ZIP archive of the dist/BanglaVoiceTyping folder
+      # 9. Create a portable ZIP archive of the dist/BanglaVoiceTyping folder
       - name: Create portable ZIP
         shell: pwsh
         run: |
           Compress-Archive -Path "dist/BanglaVoiceTyping/*" -DestinationPath "dist/BanglaVoiceTyping-Portable-win64.zip" -Force
 
-      # 9. Install Inno Setup and compile the per-user Windows installer
+      # 10. Install Inno Setup and compile the per-user Windows installer
       - name: Install Inno Setup and compile installer
         shell: pwsh
         run: |
@@ -91,7 +99,7 @@ jobs:
           }
           & $iscc "installer\setup.iss"
 
-      # 10. Upload both the setup installer and portable ZIP as workflow artifacts
+      # 11. Upload both the setup installer and portable ZIP as workflow artifacts
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -100,7 +108,7 @@ jobs:
             installer/Output/BanglaVoiceTyping-Setup.exe
             dist/BanglaVoiceTyping-Portable-win64.zip
 
-      # 11. On version tags (e.g., v1.0.0), create a GitHub Release with the installer attached
+      # 12. On version tags (e.g., v1.0.0), create a GitHub Release with the installer attached
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3

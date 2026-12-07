@@ -7,7 +7,7 @@ import sys
 from typing import Optional
 
 from PySide6.QtCore import QPoint, QRect, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
 from bangla_voice.strings_bn import tr
@@ -36,25 +36,30 @@ class _DragGrip(QWidget):
 
 
 class _StatusDot(QWidget):
-    """Animated status indicator dot (emerald/grey idle, pulsing red listening)."""
+    """Status indicator dot (emerald idle, pulsing red listening, amber processing)."""
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
-        self._listening = False
+        self._state = "idle"
         self.setFixedSize(12, 12)
 
-    def set_listening(self, listening: bool) -> None:
-        self._listening = listening
+    def set_state(self, state: str) -> None:
+        self._state = state
         self.update()
 
     def paintEvent(self, event: object) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
-        if self._listening:
+        if self._state in ("listening", "loading"):
             painter.setBrush(QColor(239, 68, 68, 80))
             painter.drawEllipse(0, 0, 12, 12)
             painter.setBrush(QColor(239, 68, 68))
+            painter.drawEllipse(2, 2, 8, 8)
+        elif self._state == "processing":
+            painter.setBrush(QColor(245, 158, 11, 90))
+            painter.drawEllipse(0, 0, 12, 12)
+            painter.setBrush(QColor(245, 158, 11))
             painter.drawEllipse(2, 2, 8, 8)
         else:
             painter.setBrush(QColor(16, 185, 129))
@@ -128,7 +133,7 @@ class FloatingOverlay(QWidget):
         self._hotkey = hotkey
         self._output_encoding = output_encoding
         self._listening = False
-        self._loading = False
+        self._state = "idle"  # "idle" | "loading" | "listening" | "processing"
         self._saved_pos: Optional[QPoint] = (
             QPoint(saved_x, saved_y) if saved_x is not None and saved_y is not None else None
         )
@@ -144,8 +149,8 @@ class FloatingOverlay(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
         self.setFixedHeight(56)
-        self.setMinimumWidth(470)
-        self.setMaximumWidth(740)
+        self.setMinimumWidth(480)
+        self.setMaximumWidth(760)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(12, 8, 12, 8)
@@ -245,14 +250,14 @@ class FloatingOverlay(QWidget):
         self._hotkey = hotkey
         self._output_encoding = output_encoding
         self._apply_styles()
-        if not self._listening and not self._loading:
+        if not self._listening and self._state == "idle":
             self._label.setText(tr(self._language, "overlay_idle", hotkey=self._hotkey))
             self._reposition()
 
     def set_idle(self) -> None:
         self._listening = False
-        self._loading = False
-        self._dot.set_listening(False)
+        self._state = "idle"
+        self._dot.set_state("idle")
         self._meter.set_listening(False)
         self._apply_styles()
         self._label.setText(tr(self._language, "overlay_idle", hotkey=self._hotkey))
@@ -260,24 +265,59 @@ class FloatingOverlay(QWidget):
 
     def set_loading(self) -> None:
         self._listening = True
-        self._loading = True
-        self._dot.set_listening(True)
+        self._state = "loading"
+        self._dot.set_state("loading")
         self._meter.set_listening(True)
         self._meter.set_level(0.0)
         self._apply_styles()
         self._label.setText(tr(self._language, "overlay_loading"))
         self._reposition()
 
+    def set_processing(self) -> None:
+        if not self._listening:
+            return
+        self._state = "processing"
+        self._dot.set_state("processing")
+        self._label.setText(tr(self._language, "overlay_processing"))
+        self._reposition()
+
+    def set_engine_state(self, state: str) -> None:
+        if state == "loading":
+            self.set_loading()
+        elif state == "processing":
+            self.set_processing()
+        elif state == "listening":
+            if not self._listening:
+                return
+            self._state = "listening"
+            self._dot.set_state("listening")
+            if self._label.text() in (
+                tr(self._language, "overlay_loading"),
+                tr(self._language, "overlay_idle", hotkey=self._hotkey),
+            ):
+                self._label.setText(tr(self._language, "overlay_listening"))
+                self._reposition()
+        elif state == "idle":
+            self.set_idle()
+
     def set_partial_text(self, text: str) -> None:
         if not self._listening:
             return
-        self._loading = False
+        self._state = "listening"
+        self._dot.set_state("listening")
         if text:
             display = text if len(text) <= 44 else "…" + text[-43:]
             self._label.setText(display)
         else:
             self._label.setText(tr(self._language, "overlay_listening"))
         self._reposition()
+
+    def set_final_text(self, unicode_text: str) -> None:
+        """Always show readable Unicode Bengali text in the bar (even in Bijoy mode)."""
+        if unicode_text:
+            display = unicode_text if len(unicode_text) <= 44 else "…" + unicode_text[-43:]
+            self._label.setText(display)
+            self._reposition()
 
     def set_audio_level(self, level: float) -> None:
         self._meter.set_level(level)
@@ -356,6 +396,11 @@ class FloatingOverlay(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setBrush(QColor(15, 23, 42, 236))
-        border_color = QColor(239, 68, 68, 175) if self._listening else QColor(148, 163, 184, 110)
+        if self._state == "processing":
+            border_color = QColor(245, 158, 11, 185)
+        elif self._listening:
+            border_color = QColor(239, 68, 68, 175)
+        else:
+            border_color = QColor(148, 163, 184, 110)
         painter.setPen(QPen(border_color, 1.4))
         painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 16, 16)

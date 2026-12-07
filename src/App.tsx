@@ -208,7 +208,7 @@ git push -u origin main`;
                 বাংলা ভয়েস টাইপিং (Bangla Voice Typing)
               </h1>
               <p className="mt-1 text-sm text-slate-600">
-                Windows 10/11 (64-bit) অফলাইন বাংলা ভয়েস টাইপিং — ড্র্যাগযোগ্য ফ্লোটিং বার, লাইভ ওয়ার্ড টাইপিং, Unicode → Bijoy কনভার্টার ও ১০০% ক্লিন আনইনস্টলার।
+                Windows 10/11 (64-bit) অফলাইন বাংলা ভয়েস টাইপিং — দ্রুত মোড (sherpa-onnx) + নির্ভুল মোড (Whisper + Silero VAD), Unicode → Bijoy (SutonnyMJ) কনভার্টার, সংশোধন অভিধান ও ১০০% ক্লিন আনইনস্টলার।
               </p>
             </div>
           </div>
@@ -411,7 +411,7 @@ git push -u origin main`;
                     </div>
                     {activeFile.binary ? (
                       <div className="flex flex-1 items-center justify-center p-8 text-sm text-slate-500">
-                        বাইনারি আইকন ফাইল ({activeFile.path}) — ফোল্ডার সেভ ও ZIP-এ অন্তর্ভুক্ত আছে।
+                        বাইনারি ফাইল ({activeFile.path}) — ফোল্ডার সেভ ও ZIP-এ অন্তর্ভুক্ত আছে।
                       </div>
                     ) : (
                       <pre className="max-h-[430px] flex-1 overflow-auto bg-slate-950 p-4 text-xs leading-relaxed text-slate-100">

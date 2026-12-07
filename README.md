@@ -1,106 +1,78 @@
-# বাংলা ভয়েস টাইপিং (Bangla Voice Typing)
+# বাংলা ভয়েস টাইপিং (Bangla Voice Typing) — Windows Offline Voice Typing
 
-Windows 10 ও Windows 11 (64-bit)-এর জন্য সম্পূর্ণ **অফলাইন বাংলা ভয়েস টাইপিং** অ্যাপ। এটি `sherpa-onnx` ও CPU-ভিত্তিক Zipformer2 স্ট্রিমিং মডেল ব্যবহার করে, তাই কোনো GPU ছাড়াই সাধারণ পিসিতেও (৪ GB RAM সহ) কাজ করে।
-
-ইনস্টলারে মডেলটি আগে থেকেই যুক্ত থাকে, তাই প্রথমবার চালানো থেকেই এটি অফলাইনে কাজ করে। কোনো কারণে মডেল ফাইল না থাকলে বা আপনি ভবিষ্যতে নতুন মডেল ডাউনলোড করতে চাইলে অ্যাপের ভেতরের বিল্ট-ইন ডাউনলোডার (`model_manager.py`) শুধু ওই এক বার ইন্টারনেট ব্যবহার করে `%APPDATA%\BanglaVoiceTyping\models\` ফোল্ডারে মডেল নামিয়ে নেবে—এর বাইরে অ্যাপটি কোনো ধরনের নেটওয়ার্ক কল, আপডেট চেক বা টেলিমেট্রি করে না।
+উইন্ডোজ ১০ ও ১১ (৬৪-বিট, শুধুমাত্র CPU) এর জন্য সম্পূর্ণ অফলাইন বাংলা ভয়েস টাইপিং অ্যাপ। কথা বললেই যেকোনো অ্যাপে (Notepad, MS Word, Chrome, WhatsApp Desktop, Facebook, Photoshop) বাংলা লেখা টাইপ হবে — ইউনিকোড এবং বিজয় ক্লাসিক (`SutonnyMJ`) দুই ফরম্যাটেই।
 
 ---
 
-## ১. মূল সুবিধাসমূহ ও সীমাবদ্ধতা (সততা ও বাস্তবতা)
+## প্রধান সুবিধাসমূহ (একনজরে)
 
-- **অ্যাপ চালুর সাথে সাথেই ভাসমান উইন্ডো (Floating Bar):** অ্যাপ চালু করলেই পর্দার নিচে একটি সুন্দর ছোট ভাসমান উইন্ডো আসবে। এটি মাউস দিয়ে টেনে পর্দার যেকোনো জায়গায় সরাতে পারবেন এবং অ্যাপ আপনার নির্বাচিত অবস্থান মনে রাখবে।
-- **সরাসরি অন/অফ এবং মোড পরিবর্তন:** ভাসমান উইন্ডো থেকেই **শুরু / থামুন** বোতামে ক্লিক করে অথবা `Ctrl+Alt+B` চেপে ভয়েস টাইপিং অন/অফ করতে পারবেন—কোনো ফোকাস হারাবে না।
-- **কথা বলার সাথে সাথেই টাইপ (Live Word Typing):** কথা বলার সময় সম্পন্ন হওয়া শব্দগুলো সাথে সাথেই আপনার কার্সরের জায়গায় উঠতে থাকে (কোনো Backspace ব্যবহার না করেই, যাতে বাংলা যুক্তাক্ষর ভেঙে না যায়)।
-- **ইউনিকোড ও বিজয় কনভার্টার (Unicode + Bijoy SutonnyMJ):** ভাসমান বার বা সেটিংস থেকে এক ক্লিকেই **ইউনিকোড** (Notepad, Word, Chrome, WhatsApp) অথবা **বিজয় ক্লাসিক / SutonnyMJ** (Photoshop, Illustrator, পুরোনো Word ফরম্যাট) মোডে স্বয়ংক্রিয়ভাবে রূপান্তর করে টাইপ করতে পারবেন।
-- **সততা ও সীমাবদ্ধতা:** এখানে `sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09` ("small") মডেল ব্যবহার করা হয়েছে। তাই এর নির্ভুলতা **১০০% নয়**—বিশেষ করে শোরগোলযুক্ত পরিবেশ, অস্পষ্ট উচ্চারণ বা জটিল শব্দে ভুল হতে পারে। বাস্তব বাংলা বক্তৃতায় এটি পরীক্ষা করে দেখা জরুরি।
-
----
-
-## ২. অফলাইন কি না তা যাচাই করার উপায়
-
-মডেল ইনস্টল বা ডাউনলোড করার পর আপনার পিসির **Wi-Fi / ইন্টারনেট বন্ধ করে দিন (বা Airplane Mode চালু করুন)** এবং তারপর অ্যাপটি চালিয়ে Notepad বা Word-এ বাংলায় কথা বলুন। অ্যাপটি কোনো ইন্টারনেট ছাড়াই সম্পূর্ণ স্বাভাবিক গতিতে কাজ করবে।
+1. **দুটি রিকগনিশন মোড:**
+   - **দ্রুত মোড (লাইভ):** `sherpa-onnx` বাংলা স্ট্রিমিং Zipformer2 মডেল — কথা বলার সাথে সাথে শব্দ টাইপ হয়। ইনস্টলারের সাথেই অফলাইনে যুক্ত থাকে।
+   - **নির্ভুল মোড (বাক্য শেষে):** `Silero VAD` + `faster-whisper` (`CTranslate2 int8`) — প্রতিটি বাক্য/বিরতির পর তুলনামূলক নির্ভুল বাংলা টাইপ হয়। (*কথা বলার সময় নয়, বিরতি নিলে লেখা আসবে — এটাই স্বাভাবিক।*)
+2. **ইন-অ্যাপ মডেল ম্যানেজার (`models_catalog.json`):** অ্যাপের ভেতর থেকেই মডেল ডাউনলোড (HTTP Range রিজিউম, ৩ বার রিট্রাই, নিরাপদ আনজিপ) বা ডিলিট করা যায়। একবার ডাউনলোডের পর অ্যাপটি **১০০% অফলাইন**।
+3. **সঠিক বিজয় কনভার্টার (`SutonnyMJ`) + SendInput UTF-16:** Windows-1252 কোডপয়েন্ট (`0x80..0x9F` কে `U+2020`, `U+0160` ইত্যাদিতে ম্যাপ করে, কোনো অদৃশ্য C1 কন্ট্রোল ছাড়া) সরাসরি `KEYEVENTF_UNICODE` দিয়ে পাঠায়, যাতে Word/Photoshop/Notepad-এ কী-স্ট্রোক হারিয়ে না যায়।
+4. **সংশোধন অভিধান (`wrong → right`):** আরবি/ইসলামি শব্দ বা মডেলের নিয়মিত ভুল বানান বাংলা ইউনিকোডের ওপর সংশোধন করে (নুকতা NFC ও বাংলা দাঁড়ি `।`-সহ নিরাপদ শব্দ-সীমানা ব্যবহার করে)।
+5. **লোকাল প্রশিক্ষণ নমুনা সংগ্রহ (অপশনাল, ডিফল্ট বন্ধ):** আপনার অনুমতি থাকলে শেষ ৫০টি কথার ১৬ kHz অডিও ও টেক্সট বাফারে থাকে; **রিভিউ** উইন্ডো থেকে শুনে, বানান ঠিক করে লোকাল `dataset/` ফোল্ডারে সেভ বা ZIP এক্সপোর্ট করতে পারবেন। ইন্টারনেটে কিছুই আপলোড হয় না।
 
 ---
 
-## ৩. GitHub রিপোজিটরি তৈরি ও ফাইল আপলোড করার ধাপ (নতুনদের জন্য)
+## বিজয় (Bijoy / SutonnyMJ) ব্যবহার নির্দেশিকা
 
-### পদ্ধতি ক: ব্রাউজার দিয়ে সরাসরি আপলোড (Web Upload)
-1. [github.com](https://github.com)-এ লগইন করে উপরের ডানদিকে `+` বোতামে ক্লিক করে **New repository** নির্বাচন করুন।
-2. Repository name দিন `bangla-voice-typing`, **Public** বা **Private** নির্বাচন করে **Create repository** চাপুন।
-3. প্রজেক্ট ফাইলগুলো (বিশেষ করে `.github/workflows/build-windows.yml` সহ) রিপোজিটরিতে আপলোড করুন। *(সতর্কতা: ওয়েবে ড্র্যাগ করলে কখনো কখনো `.github` ফোল্ডার বাদ পড়ে যায়; তাই `.github/workflows/build-windows.yml` না থাকলে "Add file -> Create new file" দিয়ে যোগ করে দিন।)*
+- **গুরুত্বপূর্ণ:** বিজয় মোড নির্বাচন করলে Word বা Notepad-এ লেখা যাওয়ার আগে **সেই প্রোগ্রামের ফন্ট অবশ্যই `SutonnyMJ` বেছে নিতে হবে**। অন্য ফন্ট (যেমন Calibri/Arial) থাকলে `Avgvi †mvbvi evsjv`-এর মতো ল্যাটিন অক্ষর দেখাবে — এটা বিজয় ANSI এনকোডিংয়ের স্বাভাবিক আচরণ।
+- **SutonnyMJ ফন্ট ইনস্টল:** কপিরাইট/লাইসেন্সের কারণে `SutonnyMJ` ফন্ট এই রিপোজিটরিতে বা ইনস্টলারে যুক্ত করা হয়নি। আপনার পিসিতে না থাকলে ফন্টটি আলাদাভাবে সংগ্রহ করে `.ttf` ফাইলে Right-click → **Install for all users** করুন। সেটিংসে ফন্টটি আছে কিনা অ্যাপ নিজেই পরীক্ষা করে দেখাবে।
+- **Bijoy টেস্ট ও কপি বোতাম:** সেটিংসের **"টাইপিং ও বিজয়"** ট্যাবে **"Bijoy টেস্ট"** বোতামে চাপলে ৫ সেকেন্ডের কাউন্টডাউন শুরু হবে — সেই সময়ের মধ্যে `SutonnyMJ` ফন্ট চালু থাকা Notepad/Word-এ ক্লিক করলে `"আমার সোনার বাংলা"` স্বয়ংক্রিয়ভাবে টাইপ হয়ে যাবে। কোনো সমস্যায় **"শেষ কনভার্ট কপি করুন"** বোতাম ও `%APPDATA%\BanglaVoiceTyping\bangla_voice.log` (DEBUG লগ) ব্যবহার করতে পারবেন।
+- **সীমাবদ্ধতা:** প্রচলিত যুক্তবর্ণগুলো (ক্ষ, জ্ঞ, ক্ত, ন্ত, ন্দ, ঙ্গ, ঙ্ক, ষ্ট, স্ত, স্ব, ত্র, শ্র, প্র, ক্র, গ্র, ব্র, দ্র, রেফ, য-ফলা, র-ফলা) সরাসরি গ্লিফে ম্যাপ হয় এবং বাকিগুলো `&` দিয়ে গঠিত হয়; তাই খুবই বিরল কিছু যুক্তবর্ণ প্রকৃত বিজয় কিবোর্ডের চেয়ে সামান্য আলাদা দেখাতে পারে।
 
-### পদ্ধতি খ: Git কমান্ড লাইন দিয়ে আপলোড
+---
+
+## নির্ভুল মোড (Whisper) মডেল তৈরি ও ডাউনলোডের ধাপ
+
+বড় Whisper মডেল (~৮০০ MB) ইনস্টলারের ভেতর রাখা হয়নি যাতে ইনস্টলার হালকা থাকে। এটি একবার আপনার নিজের GitHub রিপোজিটরি থেকেই তৈরি করে নিতে পারবেন:
+
+1. **GitHub Actions থেকে মডেল কনভার্ট করুন (একবার):**
+   - আপনার GitHub রিপোজিটরির **Actions** ট্যাবে যান → বাম দিক থেকে **Convert Whisper model** সিলেক্ট করুন → **Run workflow** চাপুন।
+   - ডিফল্ট ইনপুট (`mozilla-ai/whisper-large-v3-turbo-bn`, `int8`, ট্যাগ `models`, ফাইল `whisper-bn-ct2-int8.zip`) রাখলেই এটি CPU-তে রূপান্তর করে আপনার রিপোর `models` রিলিজে আপলোড করবে এবং Job Summary-তে ডাউনলোড URL দেখাবে।
+2. **লাইসেন্স সতর্কতা:** কোনো মডেল পুনর্বিতরণের আগে Hugging Face পেজে (`mozilla-ai/whisper-large-v3-turbo-bn`) এর লাইসেন্স যাচাই করে নিন। রূপান্তরিত ফাইল শুধু আপনার নিজের GitHub Release-এ প্রকাশ করুন।
+3. **অ্যাপে URL যুক্ত ও ডাউনলোড:**
+   - রিপোর `models_catalog.json`-এ `YOUR_GITHUB_USERNAME/YOUR_REPO_NAME` অংশটি আপনার GitHub ইউজারনেম ও রিপোর নামে বদলে নিন (অথবা অ্যাপ চালুর পর সেটিংস → **"মডেল ও স্পিড"** → মডেল সিলেক্ট করে URL ঘরে আপনার রিলিজ লিংকটি বসিয়ে **"ডাউনলোড করুন"** চাপুন; এটি `%APPDATA%\BanglaVoiceTyping\models_catalog.json`-এ সেভ হয়)।
+   - চাইলে একই ফরম্যাটে `models_catalog.json`-এ ছোট বা অন্য কোনো Whisper `ct2` মডেল নিজেই যোগ করতে পারবেন — কোড পরিবর্তনের দরকার নেই।
+
+### RAM, CPU গতি ও গতি পরীক্ষা (Speed Test)
+- বড় `whisper-large-v3-turbo-bn` (int8) মডেলের জন্য **কমপক্ষে 8 GB RAM** সুপারিশ করা হয়। 8 GB-এর কম RAM হলে সেটিংসে সতর্কবার্তা দেখাবে এবং ধীর চলতে পারে।
+- সেটিংসের **"গতি পরীক্ষা" (Speed Test)** বোতামে চাপলে অ্যাপের ভেতরের ছোট টেস্ট অডিও ব্যবহার করে কত সেকেন্ড সময় লাগল ও Real-Time Factor (RTF) কত তা দেখাবে, যাতে আপনার পিসিতে কোন মোড ভালো চলে তা বুঝতে পারেন।
+- **সততা নোট:** দ্রুত মোড বা নির্ভুল মোড — কোনোটিই ১০০% নিখুঁত নয়; আঞ্চলিক উচ্চারণ বা ব্যাকগ্রাউন্ড শব্দ থাকলে ভুল হতে পারে।
+
+---
+
+## সংশোধন অভিধান ও প্রশিক্ষণ নমুনা (Part 3)
+
+1. **সংশোধন অভিধান:** সেটিংস → **"সংশোধন ও ডেটা"** ট্যাব থেকে মডেলের নিয়মিত ভুল (`মডেল যা ভুল লেখে` → `সঠিক বানান`) যোগ করুন বা JSON/CSV ইম্পোর্ট-এক্সপোর্ট করুন। ফাইলটি `%APPDATA%\BanglaVoiceTyping\corrections.json`-এ থাকে (প্রথমে সব উদাহরণ নিষ্ক্রিয় রাখা আছে; অ্যাপ নিজের থেকে কোনো ভুল বানান অনুমান করে না)।
+   - **সতর্কতা:** সংশোধন অভিধান শুধু নিয়মিত পুনরাবৃত্তি হওয়া পরিচিত ভুল ঠিক করতে সাহায্য করে — এটি মডেল ফাইন-টিউনিংয়ের বিকল্প নয়।
+2. **প্রশিক্ষণ নমুনা সংগ্রহ:** সেটিংসে **"প্রশিক্ষণের জন্য নমুনা সংরক্ষণ করুন"** টিক দিলে শেষ ৫০টি কথার ১৬ kHz অডিও ও টেক্সট শুধু পিসির মেমোরিতে থাকবে। সিস্টেম ট্রে মেনু থেকে **"রিভিউ ও প্রশিক্ষণ নমুনা"** খুলে অডিও শুনতে, টেক্সট ঠিক করে `%APPDATA%\BanglaVoiceTyping\dataset\` ফোল্ডারে সেভ করতে, ZIP এক্সপোর্ট করতে, অথবা **"সংশোধন হিসেবে যোগ করুন"** বোতামে এক ক্লিকে অভিধানে পাঠাতে পারবেন।
+
+### Hotwords / Boost Words (`sherpa-onnx modified_beam_search`) প্রসঙ্গে নোট
+- `sherpa-onnx`-এ ট্রান্সডিউসার হটওয়ার্ডস ব্যবহার করতে `decoding_method="modified_beam_search"` এবং মডেলের সাথে সামঞ্জস্যপূর্ণ `bpe.vocab` / `modeling_unit` প্রয়োজন হয় এবং CPU-তে গতি কমে যেতে পারে।
+- এই লিনাক্স ডেভেলপমেন্ট পরিবেশ থেকে `sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09` মডেলে হটওয়ার্ডস সাপোর্ট ও CPU ল্যাটেন্সি যাচাই করা সম্ভব না হওয়ায় নির্দেশনা অনুযায়ী এটি যোগ করা হয়নি। উইন্ডোজে এটি যোগ করতে হলে `bpe.vocab` উপস্থিতি ও `modified_beam_search` স্পিড আলাদাভাবে পরীক্ষা করতে হবে।
+
+---
+
+## সম্ভাব্য ঝুঁকি (Risks)
+
+- **মডেল রূপান্তর ঝুঁকি:** ভবিষ্যতে `transformers` / `ctranslate2` সংস্করণ পরিবর্তনে `ct2-transformers-converter`-এর ফ্ল্যাগ পরিবর্তন হতে পারে (ওয়ার্কফ্লোতে ফাইল-অস্তিত্ব যাচাই ও ফলব্যাক রাখা হয়েছে)।
+- **শুধু-CPU গতি:** পুরোনো বা কম কোর CPU-তে বড় Whisper মডেল ধীর হতে পারে; সেক্ষেত্রে দ্রুত মোড (Mode A) ব্যবহার করুন।
+- **PyInstaller বান্ডিলিং:** `ctranslate2`, `faster_whisper`, `tokenizers`, এবং `onnxruntime`-এর নেটিভ DLL-গুলো `packaging/bangla_voice.spec`-এ `collect_all` দিয়ে যুক্ত করা হয়েছে — প্রথম Windows বিল্ডের পর Mode B রানটাইম পরীক্ষা করা জরুরি।
+- **অ্যান্টিভাইরাস / SmartScreen সতর্কতা:** কোড-সাইন সার্টিফিকেট না থাকায় নতুন `.exe` ইনস্টলারে Windows SmartScreen সতর্কতা দেখাতে পারে ("More info → Run anyway")।
+
+---
+
+## পিসিতে বিল্ড ও টেস্ট (Developer Guide)
+
 ```bash
-git init
-git add .
-git commit -m "Initial Bangla Voice Typing project"
-git branch -M main
-git remote add origin https://github.com/<YOUR_USERNAME>/bangla-voice-typing.git
-git push -u origin main
-```
-
----
-
-## ৪. স্বয়ংক্রিয় বিল্ড দেখা এবং ইনস্টলার ডাউনলোড করা
-
-1. ফাইল আপলোডের পর আপনার GitHub রিপোজিটরির **Actions** ট্যাবে যান।
-2. **Build Windows App** ওয়ার্কফ্লোটি চলতে দেখবেন (প্রথমবার ৫–১০ মিনিট লাগতে পারে)।
-3. সবুজ টিক চিহ্ন এলে ওই বিল্ডের নামের ওপর ক্লিক করুন।
-4. নিচে **Artifacts** অংশে `BanglaVoiceTyping-Windows-x64` পাবেন—সেখানে ক্লিক করে ডাউনলোড ও আনজিপ করলে `BanglaVoiceTyping-Setup.exe` এবং পোর্টেবল ZIP পেয়ে যাবেন।
-5. `BanglaVoiceTyping-Setup.exe` ডাবল-ক্লিক করে ইনস্টল করুন (Administrator অনুমতির প্রয়োজন নেই)।
-
----
-
-## ৫. বাংলা ফন্ট (Noto Sans Bengali) যুক্ত করা
-
-উইন্ডোজের সব পিসিতে বাংলা লেখা সুন্দরভাবে দেখাতে Google Fonts থেকে **Noto Sans Bengali** ডাউনলোড করে `NotoSansBengali-Regular.ttf` ফাইলটি `assets/fonts/` ফোল্ডারে রাখুন।
-- ফন্টের লাইসেন্স: **SIL Open Font License 1.1 (OFL-1.1)**।
-- ফন্টটি না রাখলেও অ্যাপটি উইন্ডোজের বিল্ট-ইন বাংলা ফন্ট (`Nirmala UI` / `Vrinda`) দিয়ে চলবে।
-
----
-
-## ৬. লোকাল পিসিতে ডেভেলপমেন্টের জন্য চালানো
-
-Python 3.11 (64-bit) ইনস্টল থাকার পর PowerShell-এ চালান:
-
-```powershell
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+.venv\Scripts\activate
 pip install -r requirements.txt
+pytest -v tests
 python scripts/download_model.py
 python scripts/generate_icons.py
-$env:PYTHONPATH = "src"
-python -m bangla_voice.cli_test "models\sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09\test_wavs\0.wav"
-python -m bangla_voice
+pyinstaller --noconfirm --clean packaging/bangla_voice.spec
 ```
-
-সেটিংস এবং লগ ফাইল সংরক্ষিত হয় `%APPDATA%\BanglaVoiceTyping\` ফোল্ডারে (`config.json` ও `bangla_voice.log`)।
-
----
-
-## ৭. ভবিষ্যতে অন্য মডেল ব্যবহার করার নিয়ম
-
-1. **অ্যাপের ভেতর থেকে:** ট্রে আইকন বা ভাসমান বারের `⚙` বোতামে ক্লিক করে **সেটিংস** খুলুন, নতুন মডেলের `.tar.bz2` লিংক **মডেল ডাউনলোড URL** ঘরে দিন এবং **মডেল ডাউনলোড করুন** বোতামে চাপুন।
-2. **ম্যানুয়ালি:** নতুন `sherpa-onnx` স্ট্রিমিং ট্রান্সডিউসার মডেল (`encoder.onnx`, `decoder.onnx`, `joiner.onnx`, `tokens.txt`) কোনো ফোল্ডারে রেখে সেটিংস থেকে **মডেল ফোল্ডার** দেখিয়ে দিন (অথবা `%APPDATA%\BanglaVoiceTyping\config.json` ফাইলে `model_dir`, `model_download_url`, `encoder_file`, `decoder_file`, `joiner_file`, `tokens_file` আপডেট করুন)। কোনো কোড বদলাতে হবে না।
-
----
-
-## ৮. পরিচিত সমস্যা ও সমাধান (Known Issues)
-
-- **Chrome "Dangerous" বা Windows SmartScreen সতর্কবার্তা:** PyInstaller ও Inno Setup দিয়ে তৈরি নতুন `.exe` ফাইলে পেইড Code Signing Certificate না থাকলে Chrome Safe Browsing সেটিকে "Dangerous" দেখাতে পারে বা Windows Defender SmartScreen সতর্কতা দিতে পারে। এটি আপনার নিজের GitHub রিপোজিটরি থেকে বিল্ড করা ফাইল—তাই প্রয়োজনে Chrome-এ `Ctrl+J` → *Keep dangerous file* এবং Windows-এ *More info -> Run anyway* ব্যবহার করুন, অথবা সরাসরি সোর্স থেকে `python -m bangla_voice` চালান।
-- **সম্পূর্ণ আনইনস্টল (Clean Uninstall):** অ্যাপটি আনইনস্টল করলে চলমান `BanglaVoiceTyping.exe` স্বয়ংক্রিয়ভাবে বন্ধ হয়ে যায় এবং প্রোগ্রাম ফোল্ডার, `%APPDATA%\BanglaVoiceTyping\` (সেটিংস, লগ, ডাউনলোড করা মডেল), শর্টকাট ও Windows স্টার্টআপ রেজিস্ট্রি কী সম্পূর্ণ মুছে যায়।
-- **Administrator মোডের অ্যাপ:** কোনো প্রোগ্রাম (যেমন: Admin PowerShell, Task Manager, বা কিছু এডিটর) *Run as administrator* হিসেবে চললে সাধারণ অ্যাপ সেখানে টাইপ করতে পারে না। অ্যাপটি এমন ক্ষেত্রে একটি সতর্কবার্তা দেখাবে; প্রয়োজনে `BanglaVoiceTyping.exe`-তে ডান-ক্লিক করে **Run as administrator** দিন।
-- **বিজয় (SutonnyMJ) ও Microsoft Word ব্যবহারের নিয়ম:** অ্যাপের ভাসমান বার থেকে **বিজয় (SutonnyMJ)** মোড অন করে কথা বললে অ্যাপটি নিজেই ইউনিকোড থেকে বিজয়ে রূপান্তর করে `SutonnyMJ` RTF ফরম্যাটে Word-এ পেস্ট করে (Windows-এর আলাদা Bijoy Bayanno কিবোর্ড অন করার প্রয়োজন নেই)। Word-এ স্বয়ংক্রিয়ভাবে `SutonnyMJ` ফন্টে বাংলা চলে আসবে; Photoshop বা Illustrator-এ বিজয় টেক্সট লেয়ারে `SutonnyMJ` ফন্ট সিলেক্ট করে নেবেন। (Bijoy Bayanno-র `Ctrl+Alt+B` হটকির সাথে কনফ্লিক্ট হলে সেটিংস থেকে অ্যাপের হটকি বদলে নিতে পারেন।)
-- **গেমস ও Remote Desktop:** ফুল-স্ক্রিন ডাইরেক্টএক্স গেমস বা কিছু Remote Desktop (RDP/AnyDesk) সফটওয়্যার `SendInput` Unicode ইভেন্ট ব্লক করতে পারে। সেক্ষেত্রে সেটিংস থেকে **ক্লিপবোর্ড পেস্ট (Ctrl+V)** পদ্ধতি ব্যবহার করে দেখতে পারেন।
-
----
-
-# Bangla Voice Typing (English Summary)
-
-An offline Bengali voice typing desktop app for Windows 10/11 (64-bit) powered by `sherpa-onnx` streaming Zipformer2 on CPU, `sounddevice`, and `PySide6`.
-
-- **Always-ready draggable control bar:** Appears on launch, can be dragged anywhere on any monitor (position saved), includes Start/Stop toggle, live audio meter, 1-click **Unicode ↔ Bijoy (SutonnyMJ)** switch, Settings, and Hide-to-tray without stealing focus (`WS_EX_NOACTIVATE`).
-- **Live word-by-word typing:** Completed words type forward while speaking (zero Backspace, preserving Bengali conjuncts).
-- **Automatic Unicode → Bijoy converter:** Converts Bengali Unicode to legacy `SutonnyMJ` ANSI encoding on the fly when Bijoy mode is active.
-- **Offline guarantee:** The installer bundles the Bengali model so the app works offline out of the box. A built-in stdlib (`urllib`) downloader (`model_manager.py`) runs **only** if the model is missing/incomplete or when you click **Download Model** in Settings. Turn off your internet / enable Airplane Mode after setup to verify zero runtime network calls.
-- **Model:** Uses `sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09` (small model; accuracy is not 100% and should be tested on real Bengali speech).

@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "sherpa-bn-streaming",
+      "name_bn": "বাংলা স্ট্রিমিং Zipformer (দ্রুত মোড)",
+      "name_en": "Bangla Streaming Zipformer (Fast Mode)",
+      "description_bn": "কথা বলার সাথে সাথে লাইভ টাইপিংয়ের জন্য হালকা ও দ্রুত অফলাইন বাংলা মডেল।",
+      "description_en": "Lightweight offline streaming Bengali transducer model for live typing while speaking.",
+      "engine": "sherpa",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09.tar.bz2",
+      "archive": "tar.bz2",
+      "folder_name": "sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09",
+      "required_files": [
+        "encoder.onnx",
+        "decoder.onnx",
+        "joiner.onnx",
+        "tokens.txt"
+      ],
+      "required_any_of": [],
+      "approx_size_mb": 120,
+      "requires_ram_gb": 2,
+      "sha256": "",
+      "license_note": "Apache-2.0 / Vosk Bengali streaming model hosted by k2-fsa sherpa-onnx."
+    },
+    {
+      "id": "silero-vad",
+      "name_bn": "Silero VAD (কণ্ঠস্বর ও বিরতি শনাক্তকারী)",
+      "name_en": "Silero VAD (Speech Endpoint Detector)",
+      "description_bn": "নির্ভুল মোডে (Whisper) বাক্যের শুরু ও শেষ সঠিকভাবে আলাদা করার জন্য প্রয়োজনীয়।",
+      "description_en": "Voice Activity Detection model required by Accurate Mode (Whisper) to segment phrases cleanly.",
+      "engine": "vad",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+      "archive": "file",
+      "folder_name": "silero-vad",
+      "required_files": [
+        "silero_vad.onnx"
+      ],
+      "required_any_of": [],
+      "approx_size_mb": 2,
+      "requires_ram_gb": 1,
+      "sha256": "",
+      "license_note": "MIT License (Silero Team, mirrored by k2-fsa/sherpa-onnx)."
+    },
+    {
+      "id": "whisper-bn-turbo-ct2-int8",
+      "name_bn": "বাংলা Whisper Large-v3-Turbo (নির্ভুল মোড — int8)",
+      "name_en": "Bangla Whisper Large-v3-Turbo (Accurate Mode — int8)",
+      "description_bn": "বড় মডেল (~800 MB), কমপক্ষে 8 GB RAM প্রয়োজন। বিরতির পরে তুলনামূলক নির্ভুল বাংলা লেখে।",
+      "description_en": "Large (about 800 MB), needs 8 GB RAM or more. Converted CTranslate2 int8 model from mozilla-ai/whisper-large-v3-turbo-bn.",
+      "engine": "whisper",
+      "url": "https://github.com/YOUR_GITHUB_USERNAME/YOUR_REPO_NAME/releases/download/models/whisper-bn-ct2-int8.zip",
+      "archive": "zip",
+      "folder_name": "whisper-bn-ct2-int8",
+      "required_files": [
+        "model.bin",
+        "config.json",
+        "tokenizer.json",
+        "preprocessor_config.json"
+      ],
+      "required_any_of": [
+        [
+          "vocabulary.json",
+          "vocabulary.txt"
+        ]
+      ],
+      "approx_size_mb": 800,
+      "requires_ram_gb": 8,
+      "sha256": "",
+      "license_note": "Check mozilla-ai/whisper-large-v3-turbo-bn license on Hugging Face before redistributing; published in your own GitHub Release."
+    }
+  ]
+}

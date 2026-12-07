@@ -1,0 +1,262 @@
+MASTER INSTRUCTIONS (they take precedence over the intro and output paragraphs inside the three parts below)
+
+You are a senior Python and Windows desktop developer. I have an existing, working GitHub repository "bangla-voice-typing": an OFFLINE Bengali voice typing app for Windows 10/11 (64-bit, CPU only) built with Python 3.11, PySide6, sherpa-onnx (streaming Zipformer Bengali model "sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09"), SendInput Unicode typing, a tray icon, a floating bar, a Bengali settings window (voice and hotkey, typing and Bijoy converter, model and speed), PyInstaller + Inno Setup, and a GitHub Actions workflow at .github/workflows/build-windows.yml.
+
+Below are THREE parts of work. Implement ALL of them in the SAME existing project, keeping everything that already works:
+
+  PART 1 - Fix the Bijoy / SutonnyMJ (ANSI) output mode (nothing appears in Word at the moment).
+  PART 2 - Add a second, more accurate engine (fine-tuned Whisper via faster-whisper) as "নির্ভুল মোড", keep the current sherpa-onnx engine as "দ্রুত মোড", and add an in-app model manager that downloads models.
+  PART 3 - Add the corrections dictionary (wrong -> right) and opt-in training-sample saving (and optional hotwords).
+
+HOW THE PARTS FIT TOGETHER
+- Processing order for every final phrase, in both modes: recognized Unicode Bengali -> corrections dictionary (Part 3) -> Bijoy conversion only if Bijoy output is selected (Part 1) -> trailing-space option -> typer (SendInput).
+- The floating bar always shows readable Unicode Bengali, even in Bijoy mode.
+- Training-sample saving (Part 3) must work with BOTH engines (fast and accurate) and saves the Unicode text, not the Bijoy text.
+- There is ONE settings window, ONE config.json, ONE strings_bn.py, ONE README.md and ONE requirements.txt: merge the changes of all parts cleanly, do not create duplicates.
+- There are two GitHub workflows in total: build-windows.yml (runs pytest for all tests, then builds the installer) and convert-whisper-model.yml (Part 2). Keep the placeholder YOUR_GITHUB_USERNAME/YOUR_REPO_NAME where Part 2 uses it; I will replace it.
+- The app stays offline at runtime. The only network use allowed is the model downloader, and only when a model is missing or the user presses download.
+
+OUTPUT RULES
+- The work is large. Deliver it in THREE batches, in this order: Batch 1 = Part 1, Batch 2 = Part 2, Batch 3 = Part 3. Start by giving a short numbered plan (which files will be new, which existing files will change in each batch).
+- In each batch output only new or changed files, each one COMPLETE (no placeholders, no "rest of the code unchanged"), under a heading like `### FILE: src/bangla_voice/typer.py`.
+- If a file was already changed in an earlier batch and must change again, output the COMPLETE updated file again, so that after each batch I have a consistent project that builds.
+- After each batch give: (a) the list of new and changed files, (b) what I must test myself on a real Windows PC, (c) risks and anything you are not sure about, (d) a short Bengali checklist for me: copy files into the repository, commit, push, check the Actions tab, install the built app and test.
+- If your answer is cut off, continue in the next message from the next unfinished file and tell me which files remain.
+- Do not claim anything is tested unless you really tested it. Do not invent APIs or URLs: when unsure, say so.
+
+THE THREE PARTS FOLLOW.
+
+
+########################################################################
+PART 1 of 3 : BIJOY / SutonnyMJ OUTPUT FIX
+########################################################################
+
+Please fix and rebuild the "Bijoy / SutonnyMJ (ANSI) output" feature of the existing "bangla-voice-typing" project. Output ONLY new or changed files, each one COMPLETE (no placeholders), under a heading like `### FILE: src/bangla_voice/bijoy_converter.py`. At the end list exactly which existing files changed and what I must test myself on a real Windows PC. Do not touch the Unicode output mode, it works.
+
+
+=====================================================================
+1. THE PROBLEM
+=====================================================================
+When the user selects the Bijoy (ANSI / SutonnyMJ) output format in Settings:
+  a) NOTHING appears in the target app (for example Microsoft Word with the font SutonnyMJ selected).
+  b) The font choice in our Settings does not make SutonnyMJ work.
+Unicode mode works correctly in Notepad, Word, Chrome and WhatsApp.
+
+
+=====================================================================
+2. FACTS YOU MUST RESPECT
+=====================================================================
+- Bijoy (SutonnyMJ) is a LEGACY ANSI encoding: Bengali is stored as Latin-looking characters (for example the text "Avwg" displayed in the font SutonnyMJ looks like the Bengali word "আমি"). It is NOT Unicode Bengali.
+- Our app cannot change the font in another application. The font must be selected by the user inside the target app (Word, etc.) before typing. With a Unicode Bengali font selected there, Bijoy text shows as meaningless Latin letters. Make this very clear in the UI (Bengali text, shown when Bijoy mode is selected) and in the README. Remove or relabel any Settings control that suggests our app can set the font in other apps.
+- Therefore Bijoy mode = (1) convert the recognized Unicode Bengali text into Bijoy ANSI text, then (2) send those characters to the target app exactly as a Bijoy keyboard would.
+
+
+=====================================================================
+3. WHAT TO BUILD
+=====================================================================
+3.1 `bijoy_converter.py`: a robust, well-tested Unicode Bengali -> Bijoy Classic (SutonnyMJ) converter.
+  - Normalize input to NFC first. Handle the split of two-part vowel signs (ো and ৌ) into their parts before reordering, as Bijoy requires.
+  - Reorder the pre-base vowel signs (ি ে ৈ) so they come BEFORE the consonant or the whole conjunct cluster they belong to, as in Bijoy typing. Handle ো/ৌ correctly (the e-kar part goes before, the aa/au-length part goes after).
+  - Handle reph (র্ before a consonant), ya-phala (্য), ra-phala (্র), hasanta, chandrabindu, anusvara, visarga, khanda-ta, independent vowels, digits, danda (।), and common punctuation.
+  - Use the standard Bijoy Classic (SutonnyMJ) mapping table, including the single-glyph conjuncts (যুক্তাক্ষর) that SutonnyMJ has, matched LONGEST-FIRST. When a conjunct has no single glyph, compose it from consonant + hasanta glyph + consonant glyph the way Bijoy does.
+  - Convert word by word (keep spaces and punctuation as they are), so it also works with "Live word typing".
+  - Be explicit about the mapping source and tell me honestly which rare conjuncts you are not sure about.
+  - Expected examples (if your table disagrees with any of these, tell me instead of silently changing them):
+      আমি               -> Avwg
+      বাংলা             -> evsjv
+      আমার সোনার বাংলা  -> Avgvi tmvbvi evsjv
+      বিদ্যালয়          -> we`¨vjq
+  - pytest tests for these, plus tests for pre-base vowel reordering with a conjunct, ো/ৌ, reph, digits and mixed Bengali + English + punctuation text. Run these tests in the GitHub Actions workflow before building.
+
+3.2 Sending the converted text to the target app (typer.py), Bijoy mode:
+  - Represent the converted text as a Python str of real Unicode characters, where each Bijoy character is the Unicode character that the Windows-1252 code page maps its byte to. IMPORTANT: bytes 0x80-0x9F must be mapped through Windows-1252 (for example 0x86 -> U+2020 DAGGER, 0x87 -> U+2021, 0x88 -> U+02C6, 0x91/0x92 -> U+2018/U+2019, 0x93/0x94 -> U+201C/U+201D, 0x95 -> U+2022, 0x96/0x97 -> U+2013/U+2014, 0x99 -> U+2122, 0x9A -> U+0161, 0x9B -> U+203A, 0x9C -> U+0153, 0x9F -> U+0178 and so on) and NOT to the invisible C1 control characters U+0080-U+009F. Mapping them to C1 controls would make those characters disappear in Word, which is one likely cause of the bug. Make the converter table produce the final Unicode characters directly, and add a test that no converted output contains characters in U+0080..U+009F.
+  - Send with SendInput and KEYEVENTF_UNICODE (same as Unicode mode), one UTF-16 code unit at a time. Do not use CF_TEXT or any ANSI clipboard format. For the clipboard fallback use CF_UNICODETEXT only.
+  - Make sure special characters used by Bijoy (for example ` ¨ ‡ † ¤ © etc.) are sent exactly, with no dead-key or layout side effects.
+  - If an exception happens in the converter or in SendInput, log it and show a tray notification in Bengali (never fail silently).
+
+3.3 Help the user set it up correctly:
+  - When Bijoy mode is selected, show a short Bengali notice in Settings: "Bijoy মোডে লেখার আগে Word বা অন্য প্রোগ্রামে ফন্ট SutonnyMJ বেছে নিন।"
+  - Detect whether the font "SutonnyMJ" is installed (check installed font families via Qt QFontDatabase and/or the registry key HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts). If it is missing, show a clear Bengali warning that the font must be installed on this PC (the font itself is NOT included in our repository because of licensing; do not bundle it).
+  - Add a "Bijoy টেস্ট" button: it waits 5 seconds (with a visible countdown) so the user can click into Word/Notepad with SutonnyMJ selected, then types the converted sample "আমার সোনার বাংলা".
+  - The floating bar must keep showing readable Unicode Bengali in Bijoy mode (the user must be able to read what was recognized), while the target app receives the Bijoy text.
+  - Add a "Copy last converted text" button and log, at DEBUG level, for each phrase: the Unicode input, the Bijoy output, and the hex code points of the Bijoy output. This is for troubleshooting.
+
+3.4 Corrections dictionary (if it exists in the project): apply it to the Unicode text BEFORE the Bijoy conversion.
+
+
+=====================================================================
+4. RULES AND REPORTING
+=====================================================================
+- Keep Windows 10/11, CPU-only, offline operation.
+- Update README.md (Bengali first): what Bijoy mode is, that the font must be chosen in the target app, how to install SutonnyMJ, how to use the Bijoy test button, and the honest limitation that rare conjuncts may differ from a real Bijoy keyboard.
+- Do not claim anything is tested unless you really tested it.
+- At the end give me a short checklist (in simple Bengali) to verify on my PC: Notepad with SutonnyMJ, Word with SutonnyMJ, and Word with a Unicode font (to confirm it shows Latin letters, which is expected).
+
+
+
+########################################################################
+PART 2 of 3 : TWO RECOGNITION MODES (FAST + ACCURATE) AND IN-APP MODEL MANAGER
+########################################################################
+
+Please extend the existing "bangla-voice-typing" project (same repository, same code style, same GitHub Actions setup, same Bengali Qt settings window). Add a SECOND recognition engine so the user can choose between two modes, and add an in-app model manager that downloads the models. Output ONLY new or changed files, each one COMPLETE (no placeholders), under a heading like `### FILE: src/bangla_voice/engines/whisper_engine.py`. At the end list exactly which existing files changed, and what I must test myself on a real Windows PC.
+
+Keep everything that already exists working (hotkey, tray icon, floating bar, SendInput Unicode typing, settings window, corrections dictionary and training-sample saving if they are already implemented). The app must stay Windows 10/11, 64-bit, CPU-only, and must make NO network calls except model downloads that the user starts or that happen because a model is missing.
+
+NOTE FOR THE DEVELOPER OF THIS PROMPT: wherever you see YOUR_GITHUB_USERNAME/YOUR_REPO_NAME, keep it as a clearly marked placeholder in models_catalog.json and the README; the user will replace it with the real repository name.
+
+
+=====================================================================
+1. TWO MODES
+=====================================================================
+Add a setting "Recognition mode" (Bengali labels, saved in config.json):
+
+MODE A - "দ্রুত মোড" (Fast mode, live):
+  * The existing sherpa-onnx streaming Zipformer engine. Text appears while speaking. Keep the current behaviour and the existing "Live word typing" option.
+
+MODE B - "নির্ভুল মোড" (Accurate mode, after each phrase):
+  * A Whisper model fine-tuned for Bengali, run with `faster-whisper` (CTranslate2) on the CPU with int8 compute type.
+  * Text is typed AFTER the speaker pauses (end of phrase), not while speaking. This is expected and must be explained in the settings with one short Bengali sentence.
+  * Segmentation (finding the end of each phrase): use the Silero VAD through sherpa-onnx (sherpa_onnx.VoiceActivityDetector with silero_vad.onnx, 16 kHz). The VAD model file is available at
+    https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+    Bundle it in the installer AND list it in the model catalog so it can be downloaded if missing. Make min_silence_duration and max segment length (cap at 28 seconds, because Whisper handles 30 seconds) configurable; defaults: min silence 0.6 s, min speech 0.25 s.
+  * Pipeline: microphone -> VAD -> queue of speech segments -> ONE Whisper worker thread -> results typed IN ORDER into the target app. Never block the audio callback or the UI thread. While a segment is being transcribed, the floating bar shows a Bengali "প্রসেসিং..." state; when finished it shows the final text.
+  * faster-whisper call: language="bn", task="transcribe", beam_size=5 (configurable), vad_filter=False (we already segmented), condition_on_previous_text=False, temperature=0.0 with the library default fallback, word_timestamps=False.
+  * Optional setting "ইঙ্গিত শব্দ (initial prompt)": a free text field passed as initial_prompt to Whisper, to nudge spelling of words such as Arabic-origin greetings. Default empty. Explain in one Bengali line that it is optional.
+  * Hallucination guard: skip segments shorter than the minimum, skip results with empty text, and drop a result when the same short phrase is repeated more than 3 times in a row or when avg_logprob is very low or no_speech_prob is very high (use sensible, configurable thresholds, defaults documented in code).
+  * Load the Whisper model in a background thread the first time Mode B is started, show "মডেল লোড হচ্ছে..." in the bar and tray notification, and keep it in memory afterwards. Use cpu_threads = the "CPU thread" setting.
+  * Detect installed RAM (GlobalMemoryStatusEx via ctypes). If RAM is below 8 GB and the user picks a large model, show a clear Bengali warning that it may be slow.
+  * Add a "গতি পরীক্ষা" (Speed test) button in Settings: it transcribes a short bundled test wav with the selected mode/model and shows the seconds taken and the real-time factor, with a plain Bengali verdict (fast enough / too slow for comfortable use). Bundle a short test wav (for example copy test_wavs/0.wav from the sherpa model if present, otherwise generate and document one).
+
+Both modes must feed the same post-processing chain (corrections dictionary if present, trailing space option, typer.py), and both must support the training-sample saving feature if it exists.
+
+Refactor into an engine abstraction:
+  src/bangla_voice/engines/__init__.py
+  src/bangla_voice/engines/base.py            (abstract interface: start(), stop(), accept_audio(), signals for partial / final / state)
+  src/bangla_voice/engines/sherpa_engine.py   (existing logic moved here)
+  src/bangla_voice/engines/whisper_engine.py  (new)
+Switching the mode in Settings must work without restarting the app (stop the current engine cleanly, create the other).
+
+
+=====================================================================
+2. IN-APP MODEL MANAGER (download from inside the app)
+=====================================================================
+Generalize the existing model downloader into `model_manager.py` driven by a catalog.
+
+2.1 Catalog file `models_catalog.json` (shipped with the app, copied on first run to %APPDATA%\BanglaVoiceTyping\models_catalog.json, where the user may edit it). Each entry has:
+  id, name_bn, description_bn, engine ("sherpa" | "whisper" | "vad"), url, archive ("tar.bz2" | "zip"), folder_name, required_files (list), approx_size_mb, sha256 (optional, may be empty), license_note.
+Ship these entries:
+  1) id "sherpa-bn-streaming" : the Bengali streaming model sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09, url
+     https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09.tar.bz2
+     required files: encoder.onnx, decoder.onnx, joiner.onnx, tokens.txt
+  2) id "silero-vad" : the silero_vad.onnx file above (a single file, not an archive: support direct single-file download too).
+  3) id "whisper-bn-turbo-ct2-int8" : a CTranslate2 int8 conversion of mozilla-ai/whisper-large-v3-turbo-bn (a Whisper large-v3-turbo model fine-tuned on Bengali Common Voice). url:
+     https://github.com/YOUR_GITHUB_USERNAME/YOUR_REPO_NAME/releases/download/models/whisper-bn-ct2-int8.zip
+     archive "zip". required_files: model.bin, config.json, tokenizer.json, preprocessor_config.json, vocabulary.json (or vocabulary.txt, whichever the converter actually writes: check and handle both).
+     Mark it "large (about 800 MB), needs 8 GB RAM or more".
+  The catalog format must allow the user to add more Whisper entries (for example a smaller fine-tuned model) without code changes. Do NOT invent URLs of third-party repositories that you are not sure exist.
+
+2.2 Settings UI, section "মডেল ও স্পিড" (same visual style as the existing screen). For every catalog entry show: Bengali name, size, a status label (ইনস্টল আছে / ইনস্টল নেই), and buttons: "ডাউনলোড করুন", "মুছুন", "ফোল্ডার খুলুন". Keep the existing "Model folder / Browse" and "Model download URL" fields for power users (they edit the selected catalog entry). Each download shows a progress bar with MB downloaded, speed, and a Cancel button.
+  * Mode A needs "sherpa-bn-streaming". Mode B needs "silero-vad" and a Whisper model chosen from a dropdown of installed whisper entries.
+  * If the user selects a mode whose model is missing, show a Bengali dialog offering to download it, and explain that internet is needed only for this download.
+  * Models are stored in %APPDATA%\BanglaVoiceTyping\models\<folder_name>\ .
+
+2.3 Download engine (standard library only: urllib):
+  * Download to a temporary .part file, support HTTP Range resume, retry 3 times with backoff, follow redirects (GitHub release URLs redirect), set a User-Agent header, handle large files (stream in chunks, never load a whole file into memory).
+  * Verify sha256 if provided, and verify that every required file exists after extraction.
+  * SAFE extraction: reject any archive member whose resolved path escapes the target folder (path traversal / zip-slip); do not extract symlinks. Extract into a temp folder, then move into place atomically.
+  * Run in a background thread; communicate progress with Qt signals; never freeze the UI. Clear Bengali error messages for: no internet, HTTP 404, disk full, corrupted archive.
+  * After all required models are installed the app must work fully offline and must not contact the network at all.
+
+2.3.1 The installer still bundles the sherpa streaming model and silero_vad.onnx (so a normal install works offline for Mode A at once). The large Whisper model is NOT bundled in the installer (it is too big); it is downloaded in-app.
+
+
+=====================================================================
+3. GITHUB ACTIONS: WORKFLOW TO CONVERT THE WHISPER MODEL
+=====================================================================
+Add a second workflow at EXACTLY this path:
+    .github/workflows/convert-whisper-model.yml
+Requirements:
+  * Trigger: workflow_dispatch only (a manual "Run workflow" button) with inputs: hf_model (default "mozilla-ai/whisper-large-v3-turbo-bn"), quantization (default "int8"), release_tag (default "models"), asset_name (default "whisper-bn-ct2-int8.zip").
+  * permissions: contents: write.
+  * Runs on ubuntu-latest (Linux is faster for this job). Python 3.11. Install ctranslate2, transformers, sentencepiece, and a CPU-only PyTorch (use the official CPU wheel index) .
+  * Run ct2-transformers-converter --model <hf_model> --output_dir whisper-ct2 --quantization <quantization> --copy_files tokenizer.json preprocessor_config.json (verify which files are needed and which exist; adapt if the converter reports otherwise).
+  * Smoke test: load the converted folder with faster_whisper.WhisperModel(device="cpu", compute_type="int8") and transcribe one second of silence; the step must at least load without error.
+  * Zip the folder so the zip contains the model files at its ROOT (no extra parent directory), name it <asset_name>, create the release <release_tag> if it does not exist, and upload (or replace) the asset using the GitHub CLI (`gh release`) with GITHUB_TOKEN.
+  * Print the final download URL in the job log and in the job summary.
+  * Comment each step in simple English.
+If conversion of this specific model is known to fail or needs special flags, say so clearly instead of guessing, and describe the fallback.
+Mention in the README (Bengali): check the model's license on its Hugging Face page before redistributing it; the converted model is published only in the user's own GitHub Releases.
+
+Update the main build workflow `.github/workflows/build-windows.yml` only as needed: add faster-whisper to requirements, make sure PyInstaller collects ctranslate2, faster_whisper (including its data files), tokenizers, and onnxruntime native libraries (use collect_all / collect_dynamic_libs / collect_data_files), bundle silero_vad.onnx, and keep the installer free of the Whisper model. Keep onedir mode. Run the pytest tests before building.
+
+
+=====================================================================
+4. TESTS AND DOCUMENTATION
+=====================================================================
+  * pytest tests for: catalog loading and validation, safe archive extraction (a malicious path must be rejected), resume/partial-file logic with a mocked server (no real network in tests), segment ordering in the Whisper pipeline (use a fake engine), hallucination-guard filter.
+  * README.md (Bengali first): how the two modes differ (live and less accurate vs after-phrase and more accurate), how to run the "Convert Whisper model" workflow once (Actions tab -> Convert Whisper model -> Run workflow), how to download models in the app, the RAM and speed warning for the large model, how to use the Speed test, how to add another Whisper model to the catalog, and the honest limitation that neither mode is 100 percent accurate and dialects can reduce accuracy.
+  * Do not claim anything is tested unless you really tested it. List risks clearly (conversion of the model, speed on CPU-only PCs, PyInstaller bundling of ctranslate2/onnxruntime, antivirus warnings).
+
+
+
+########################################################################
+PART 3 of 3 : CORRECTIONS DICTIONARY, TRAINING-SAMPLE SAVING, OPTIONAL HOTWORDS
+########################################################################
+
+Please extend the existing "bangla-voice-typing" project (same repository structure, same coding style, same GitHub Actions workflow). Add the three features below. Output ONLY the new or changed files, each one complete (no placeholders), under a heading like `### FILE: src/bangla_voice/corrections.py`. At the end, list exactly which existing files changed and what I must test myself.
+
+The speech model (sherpa-onnx Bengali streaming Zipformer) sometimes writes wrong spellings for Arabic-origin words used in Bengali (for example the greeting "আসসালামু আলাইকুম" and Islamic terms) and for some conjuncts (যুক্তবর্ণ). The wrong text is the same in the floating bar and in other apps, so the problem is the model output, not the typing code. These features help fix it.
+
+
+=====================================================================
+FEATURE 1: CORRECTION DICTIONARY (wrong -> right)
+=====================================================================
+- New module `corrections.py`. Store pairs in a JSON file at %APPDATA%\BanglaVoiceTyping\corrections.json (list of {"wrong": "...", "right": "...", "enabled": true}).
+- Apply the dictionary to every FINAL recognized phrase BEFORE it is typed into the target app (and before it is shown as final text in the floating bar).
+- Matching rules (important for Bengali):
+  * Normalize both the text and the dictionary entries to Unicode NFC before comparing.
+  * Do NOT use the regex \b word boundary: it is unreliable with Bengali combining vowel signs. Instead match on whole words using explicit boundaries: start/end of text, whitespace, or punctuation (include the Bengali danda "।" and common punctuation).
+  * Support multi-word phrases (for example a two-word greeting).
+  * Apply longer entries first, so a long phrase wins over a short word inside it.
+  * Never change text inside a word that merely contains the wrong word as a part.
+- Settings window: add a "Corrections" tab with a table (wrong, right, enabled checkbox), buttons Add, Edit, Delete, Import (JSON/CSV), Export. Bengali labels.
+- Start with an EMPTY dictionary plus a few clearly marked, DISABLED example rows. Do NOT guess what the model wrongly writes: I will fill the real pairs myself.
+- Add a quick-add action: in the Review window (Feature 2), a "Add as correction" button that creates a pair from the selected phrase's wrong and corrected text.
+- Add unit tests (pytest) for the matcher, including: multi-word phrase, word inside a longer word (must not change), danda and punctuation boundaries, NFC vs decomposed input, longest-match-first. Run these tests in the GitHub Actions workflow before building.
+
+
+=====================================================================
+FEATURE 2: SAVE TRAINING SAMPLES (opt-in, local only)
+=====================================================================
+Goal: collect real audio + correct text pairs so the model can be fine-tuned later.
+- Settings option "Save samples for training", OFF by default, with a short Bengali privacy note: audio stays on this PC only, nothing is uploaded.
+- When ON, keep the audio of each final phrase (16 kHz mono WAV) together with the raw model text, in a rolling in-memory buffer of the last 50 phrases.
+- New "Review" window (open from the tray menu): a list of recent phrases, a Play button for the audio, an editable text box showing the model's text, and a Save button that stores the pair after the user corrects the text.
+- Saved samples go to %APPDATA%\BanglaVoiceTyping\dataset\ : the WAV files plus one `manifest.jsonl` where each line has: audio_path, model_text, corrected_text, duration_seconds, timestamp.
+- Buttons: Open dataset folder, Export as ZIP, Delete all samples (with confirmation).
+- Never upload anything. No network calls in this feature.
+- Do not let saving block the audio or recognition threads (use a background thread).
+
+
+=====================================================================
+FEATURE 3 (OPTIONAL): HOTWORDS
+=====================================================================
+- If, and only if, sherpa-onnx supports hotwords/contextual biasing for this model type (streaming transducer with modified_beam_search), add an optional settings field "Boost words" with a hotwords file and a boost score.
+- If you are not sure it works for this Bengali model, do NOT implement it. Instead say so clearly and explain what would need to be tested.
+- Do not make this the default decoding mode if it slows recognition noticeably on a CPU-only PC.
+
+
+=====================================================================
+RULES
+=====================================================================
+- Keep the app fully offline at runtime (no network calls, except the existing model downloader).
+- Keep Windows 10/11 CPU-only compatibility and low memory use.
+- Bengali UI strings go in strings_bn.py with English alternatives.
+- Update README.md (Bengali first): how to add corrections, how to collect and export samples, and a note that corrections fix repeated predictable errors only and are not a replacement for fine-tuning.
+- Do not claim anything is tested unless you really tested it.
+
+
+
+########################################################################
+END OF ALL PARTS. Start now with the numbered plan, then deliver Batch 1 (Part 1).
+########################################################################

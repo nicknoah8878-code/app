@@ -1,14 +1,8 @@
-"""Types finalized Bengali text (Unicode or Bijoy ANSI) into the focused Windows app.
+"""Types finalized Bengali text (Unicode or Bijoy Windows-1252 str) into the focused app.
 
-Unicode mode:
-  Primary: Win32 SendInput with KEYEVENTF_UNICODE (no clipboard modification).
-  Fallback: QClipboard + Ctrl+V paste + delayed clipboard restoration.
-
-Bijoy (SutonnyMJ) mode:
-  Places Rich Text Format (tagged with SutonnyMJ, ansicpg1252, fcharset0) alongside
-  CF_UNICODETEXT and CF_TEXT (cp1252) on the Windows clipboard and sends Ctrl+V,
-  then restores the previous clipboard. This prevents Microsoft Word Smart Quotes
-  and font-fallback bugs from breaking SutonnyMJ Bengali glyphs.
+Both Unicode and Bijoy modes send characters as UTF-16 code units via Win32
+SendInput (KEYEVENTF_UNICODE) without modifying the clipboard, and fall back
+to CF_UNICODETEXT-only clipboard paste (Ctrl+V) when selected in Settings.
 """
 
 from __future__ import annotations
@@ -25,7 +19,11 @@ from typing import Optional
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 
-from bangla_voice.bijoy import apply_output_encoding, build_sutonny_rtf
+from bangla_voice.bijoy_converter import (
+    apply_output_encoding,
+    contains_c1_controls,
+    format_codepoints_hex,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -39,10 +37,6 @@ PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 TOKEN_QUERY = 0x0008
 TOKEN_ELEVATION_CLASS = 20
 ERROR_ACCESS_DENIED = 5
-
-CF_TEXT = 1
-CF_UNICODETEXT = 13
-GMEM_MOVEABLE = 0x0002
 
 ULONG_PTR = ctypes.c_size_t
 
@@ -104,34 +98,11 @@ if sys.platform == "win32":
 
     _user32.SendInput.argtypes = (wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int)
     _user32.SendInput.restype = wintypes.UINT
-
-    _user32.OpenClipboard.argtypes = (wintypes.HWND,)
-    _user32.OpenClipboard.restype = wintypes.BOOL
-    _user32.EmptyClipboard.argtypes = ()
-    _user32.EmptyClipboard.restype = wintypes.BOOL
-    _user32.CloseClipboard.argtypes = ()
-    _user32.CloseClipboard.restype = wintypes.BOOL
-    _user32.SetClipboardData.argtypes = (wintypes.UINT, wintypes.HANDLE)
-    _user32.SetClipboardData.restype = wintypes.HANDLE
-    _user32.RegisterClipboardFormatW.argtypes = (wintypes.LPCWSTR,)
-    _user32.RegisterClipboardFormatW.restype = wintypes.UINT
-
-    _kernel32.GlobalAlloc.argtypes = (wintypes.UINT, ctypes.c_size_t)
-    _kernel32.GlobalAlloc.restype = wintypes.HGLOBAL
-    _kernel32.GlobalLock.argtypes = (wintypes.HGLOBAL,)
-    _kernel32.GlobalLock.restype = ctypes.c_void_p
-    _kernel32.GlobalUnlock.argtypes = (wintypes.HGLOBAL,)
-    _kernel32.GlobalUnlock.restype = wintypes.BOOL
-    _kernel32.GlobalFree.argtypes = (wintypes.HGLOBAL,)
-    _kernel32.GlobalFree.restype = wintypes.HGLOBAL
-
-    _CF_RTF = _user32.RegisterClipboardFormatW("Rich Text Format")
 else:
     _user32 = None
     _kernel32 = None
     _advapi32 = None
     _shell32 = None
-    _CF_RTF = 0
 
 
 def is_current_process_elevated() -> bool:
@@ -201,7 +172,7 @@ def _send_inputs(inputs: list[INPUT]) -> bool:
 
 
 def _send_unicode_text(text: str) -> bool:
-    """Send each UTF-16 code unit via SendInput + KEYEVENTF_UNICODE."""
+    """Send each UTF-16 code unit via SendInput + KEYEVENTF_UNICODE (never alters layout)."""
     if not text:
         return True
 
@@ -217,11 +188,41 @@ def _send_unicode_text(text: str) -> bool:
         events: list[INPUT] = []
         for unit in chunk:
             if unit == 0x000A:
-                events.append(INPUT(type=INPUT_KEYBOARD, ki=KEYBDINPUT(wVk=VK_RETURN, wScan=0, dwFlags=0, time=0, dwExtraInfo=0)))
-                events.append(INPUT(type=INPUT_KEYBOARD, ki=KEYBDINPUT(wVk=VK_RETURN, wScan=0, dwFlags=KEYEVENTF_KEYUP, time=0, dwExtraInfo=0)))
+                events.append(
+                    INPUT(
+                        type=INPUT_KEYBOARD,
+                        ki=KEYBDINPUT(wVk=VK_RETURN, wScan=0, dwFlags=0, time=0, dwExtraInfo=0),
+                    )
+                )
+                events.append(
+                    INPUT(
+                        type=INPUT_KEYBOARD,
+                        ki=KEYBDINPUT(
+                            wVk=VK_RETURN, wScan=0, dwFlags=KEYEVENTF_KEYUP, time=0, dwExtraInfo=0
+                        ),
+                    )
+                )
             else:
-                events.append(INPUT(type=INPUT_KEYBOARD, ki=KEYBDINPUT(wVk=0, wScan=unit, dwFlags=KEYEVENTF_UNICODE, time=0, dwExtraInfo=0)))
-                events.append(INPUT(type=INPUT_KEYBOARD, ki=KEYBDINPUT(wVk=0, wScan=unit, dwFlags=KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, time=0, dwExtraInfo=0)))
+                events.append(
+                    INPUT(
+                        type=INPUT_KEYBOARD,
+                        ki=KEYBDINPUT(
+                            wVk=0, wScan=unit, dwFlags=KEYEVENTF_UNICODE, time=0, dwExtraInfo=0
+                        ),
+                    )
+                )
+                events.append(
+                    INPUT(
+                        type=INPUT_KEYBOARD,
+                        ki=KEYBDINPUT(
+                            wVk=0,
+                            wScan=unit,
+                            dwFlags=KEYEVENTF_UNICODE | KEYEVENTF_KEYUP,
+                            time=0,
+                            dwExtraInfo=0,
+                        ),
+                    )
+                )
         if not _send_inputs(events):
             return False
         if start + batch_size < len(code_units):
@@ -239,55 +240,6 @@ def _send_ctrl_v() -> bool:
     return _send_inputs(events)
 
 
-def _set_win32_clipboard_bytes(fmt: int, raw: bytes) -> bool:
-    """Allocate movable global memory and register a clipboard format payload."""
-    if _kernel32 is None or _user32 is None or not fmt:
-        return False
-    h_mem = _kernel32.GlobalAlloc(GMEM_MOVEABLE, len(raw))
-    if not h_mem:
-        return False
-    ptr = _kernel32.GlobalLock(h_mem)
-    if not ptr:
-        _kernel32.GlobalFree(h_mem)
-        return False
-    try:
-        ctypes.memmove(ptr, raw, len(raw))
-    finally:
-        _kernel32.GlobalUnlock(h_mem)
-    if not _user32.SetClipboardData(fmt, h_mem):
-        _kernel32.GlobalFree(h_mem)
-        return False
-    return True
-
-
-def _write_bijoy_clipboard_rtf_and_text(bijoy_text: str) -> bool:
-    """Set SutonnyMJ RTF + CF_UNICODETEXT + CF_TEXT onto the Windows clipboard."""
-    if sys.platform != "win32" or _user32 is None:
-        return False
-
-    opened = False
-    for _ in range(4):
-        if _user32.OpenClipboard(None):
-            opened = True
-            break
-        time.sleep(0.015)
-    if not opened:
-        return False
-
-    try:
-        _user32.EmptyClipboard()
-        rtf_bytes = build_sutonny_rtf(bijoy_text) + b"\x00"
-        uni_bytes = bijoy_text.encode("utf-16-le") + b"\x00\x00"
-        ansi_bytes = bijoy_text.encode("cp1252", errors="replace") + b"\x00"
-
-        ok_rtf = _set_win32_clipboard_bytes(_CF_RTF, rtf_bytes) if _CF_RTF else False
-        ok_uni = _set_win32_clipboard_bytes(CF_UNICODETEXT, uni_bytes)
-        ok_ansi = _set_win32_clipboard_bytes(CF_TEXT, ansi_bytes)
-        return ok_rtf or ok_uni or ok_ansi
-    finally:
-        _user32.CloseClipboard()
-
-
 class TextTyper(QObject):
     """Types finalized text into the active window on the Qt main thread."""
 
@@ -298,9 +250,14 @@ class TextTyper(QObject):
         super().__init__(parent)
         self._last_admin_warn = 0.0
         self._saved_clipboard_text: Optional[str] = None
+        self._last_converted_text: str = ""
         self._restore_timer = QTimer(self)
         self._restore_timer.setSingleShot(True)
         self._restore_timer.timeout.connect(self._restore_clipboard)
+
+    @property
+    def last_converted_text(self) -> str:
+        return self._last_converted_text
 
     def type_text(
         self,
@@ -312,19 +269,38 @@ class TextTyper(QObject):
         if not text:
             return
 
-        converted = apply_output_encoding(text, output_encoding=output_encoding)
+        try:
+            converted = apply_output_encoding(text, output_encoding=output_encoding)
+            if output_encoding == "bijoy":
+                self._last_converted_text = converted
+                logger.debug(
+                    "Bijoy conversion | unicode=%r | bijoy=%r | hex=%s",
+                    text,
+                    converted,
+                    format_codepoints_hex(converted),
+                )
+                if contains_c1_controls(converted):
+                    raise ValueError("C1 control characters detected in Bijoy string")
+        except Exception as exc:
+            logger.exception("Bijoy conversion failed for %r", text)
+            self.typing_failed.emit(f"Bijoy conversion failed: {exc}")
+            return
+
         payload = f"{converted} " if trailing_space else converted
 
         if is_foreground_window_elevated():
             self._emit_admin_warning_once()
             return
 
-        if output_encoding == "bijoy":
-            ok = self._type_bijoy_via_rtf_clipboard(payload)
-        elif method == "clipboard":
-            ok = self._type_via_clipboard(payload)
-        else:
-            ok = _send_unicode_text(payload)
+        try:
+            if method == "clipboard":
+                ok = self._type_via_clipboard(payload)
+            else:
+                ok = _send_unicode_text(payload)
+        except Exception as exc:
+            logger.exception("Text typing raised exception")
+            self.typing_failed.emit(str(exc))
+            return
 
         if not ok:
             if is_foreground_window_elevated():
@@ -332,31 +308,29 @@ class TextTyper(QObject):
             else:
                 self.typing_failed.emit("SendInput failed")
 
+    def copy_to_clipboard(self, text: str) -> bool:
+        """Copy text using CF_UNICODETEXT via Qt clipboard."""
+        clipboard = QGuiApplication.clipboard()
+        if clipboard is None:
+            return False
+        clipboard.setText(text)
+        return True
+
     def _emit_admin_warning_once(self) -> None:
         now = time.monotonic()
         if now - self._last_admin_warn > 8.0:
             self._last_admin_warn = now
             self.admin_required.emit()
 
-    def _save_clipboard_once(self) -> None:
-        clipboard = QGuiApplication.clipboard()
-        if clipboard is not None and not self._restore_timer.isActive():
-            self._saved_clipboard_text = clipboard.text()
-
-    def _type_bijoy_via_rtf_clipboard(self, payload: str) -> bool:
-        self._save_clipboard_once()
-        if not _write_bijoy_clipboard_rtf_and_text(payload):
-            return self._type_via_clipboard(payload)
-        ok = _send_ctrl_v()
-        self._restore_timer.start(220)
-        return ok
-
     def _type_via_clipboard(self, payload: str) -> bool:
         clipboard = QGuiApplication.clipboard()
         if clipboard is None:
             return False
 
-        self._save_clipboard_once()
+        if not self._restore_timer.isActive():
+            self._saved_clipboard_text = clipboard.text()
+
+        # Use CF_UNICODETEXT only via QClipboard.setText
         clipboard.setText(payload)
         ok = _send_ctrl_v()
         self._restore_timer.start(180)
