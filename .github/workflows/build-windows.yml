@@ -81,15 +81,13 @@ jobs:
       - name: Configure GitHub Release catalog URL for this repository
         shell: pwsh
         run: |
-          python - << 'PY'
-          import os
-          from pathlib import Path
-          repo = os.environ["GITHUB_REPOSITORY"]
-          p = Path("models_catalog.json")
-          text = p.read_text(encoding="utf-8")
-          p.write_text(text.replace("YOUR_GITHUB_USERNAME/YOUR_REPO_NAME", repo), encoding="utf-8")
-          print(f"Configured models_catalog.json for repository: {repo}")
-          PY
+          $repo = $env:GITHUB_REPOSITORY
+          $p = (Resolve-Path 'models_catalog.json').Path
+          $text = [System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8)
+          $updated = $text.Replace('YOUR_GITHUB_USERNAME/YOUR_REPO_NAME', $repo)
+          $null = $updated | ConvertFrom-Json
+          [System.IO.File]::WriteAllText($p, $updated, (New-Object System.Text.UTF8Encoding($false)))
+          Write-Host "Configured models_catalog.json for: $repo"
 
       # 8. Package the application in PyInstaller ONEDIR mode (faster launch, fewer AV false positives)
       - name: Build ONEDIR bundle with PyInstaller
