@@ -137,7 +137,6 @@ class BanglaVoiceApp(QObject):
         self._act_show_bar = QAction(self)
         self._act_encoding = QAction(self)
         self._act_switch_mode = QAction(self)
-        self._act_review = QAction(self)
         self._act_settings = QAction(self)
         self._act_about = QAction(self)
         self._act_quit = QAction(self)
@@ -148,7 +147,6 @@ class BanglaVoiceApp(QObject):
         self._act_show_bar.triggered.connect(self.toggle_floating_bar)
         self._act_encoding.triggered.connect(self.toggle_output_encoding)
         self._act_switch_mode.triggered.connect(self.toggle_recognition_mode)
-        self._act_review.triggered.connect(self.open_review)
         self._act_settings.triggered.connect(self.open_settings)
         self._act_about.triggered.connect(self.show_about)
         self._act_quit.triggered.connect(self.quit_app)
@@ -161,7 +159,6 @@ class BanglaVoiceApp(QObject):
         self._menu.addAction(self._act_show_bar)
         self._menu.addAction(self._act_encoding)
         self._menu.addAction(self._act_switch_mode)
-        self._menu.addAction(self._act_review)
         self._menu.addSeparator()
         self._menu.addAction(self._act_settings)
         self._menu.addAction(self._act_about)
@@ -200,7 +197,7 @@ class BanglaVoiceApp(QObject):
         self._main_window.output_encoding_toggled.connect(self.toggle_output_encoding)
         self._main_window.config_updated.connect(self._on_main_config_updated)
         self._main_window.hotkey_apply_requested.connect(self._on_main_hotkey_apply)
-        self._main_window.open_review_requested.connect(self.open_review)
+        self._main_window.welcome_completed.connect(self._on_welcome_completed)
         self._main_window.quit_requested.connect(self.quit_app)
 
         self._hotkey = GlobalHotkey(self._app, self)
@@ -327,7 +324,6 @@ class BanglaVoiceApp(QObject):
         self._act_switch_mode.setText(
             tr(lang, "menu_mode_accurate" if self._cfg.recognition_mode == "accurate" else "menu_mode_fast")
         )
-        self._act_review.setText(tr(lang, "menu_review"))
         self._act_settings.setText(tr(lang, "menu_settings"))
         self._act_about.setText(tr(lang, "menu_about"))
         self._act_quit.setText(tr(lang, "menu_quit"))
@@ -444,6 +440,11 @@ class BanglaVoiceApp(QObject):
             self._hotkey.register(self._cfg.hotkey)
             return
         self._cfg.hotkey = hotkey_str
+        save_config(self._cfg)
+        self._refresh_ui_texts()
+
+    def _on_welcome_completed(self) -> None:
+        self._cfg.welcome_seen = True
         save_config(self._cfg)
         self._refresh_ui_texts()
 
@@ -672,6 +673,9 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     app.setQuitOnLastWindowClosed(False)
+    ico_path = resolve_resource_path("assets/icons/app.ico")
+    if ico_path.is_file():
+        app.setWindowIcon(QIcon(str(ico_path)))
     _load_bundled_bengali_font(app)
 
     probe = QLocalSocket()

@@ -27,6 +27,23 @@ STRINGS: dict[str, dict[str, str]] = {
         "nav_settings": "সেটিংস",
         "nav_hotkeys": "হটকি",
         "nav_about": "সম্পর্কে",
+        "welcome_badge": "Universal Voice Typing • অফলাইন ভয়েস টাইপিং",
+        "welcome_title": "স্বাগতম!",
+        "welcome_creator_name": "মাওলানা মাহমুদুল হাসান আরমান",
+        "welcome_creator_role": "নির্মাতা ও স্বত্বাধিকারী",
+        "welcome_summary": "বাংলা (Unicode ও বিজয় SutonnyMJ), English, العربية এবং اردو—চারটি ভাষায় সম্পূর্ণ অফলাইন ভয়েস টাইপিং। আপনার কোনো ভয়েস বা তথ্য কখনোই ইন্টারনেটে পাঠানো হয় না।",
+        "welcome_copyright": "© ২০২৬ মাওলানা মাহমুদুল হাসান আরমান — সর্বস্বত্ব সংরক্ষিত।",
+        "welcome_btn_next": "নেক্সট →",
+        "btn_show_welcome": "স্বাগত বার্তা দেখুন",
+        "page_lm_title": "ভাষা ও অফলাইন মডেল ম্যানেজার",
+        "page_lm_sub": "একবার অফলাইন মডেল ডাউনলোড করলেই ইন্টারনেট ছাড়াই আজীবন ব্যবহার করতে পারবেন।",
+        "page_settings_title": "সেটিংস",
+        "page_settings_sub": "ভয়েস ইঞ্জিন, মাইক্রোফোন এবং বাংলা Unicode / বিজয় (SutonnyMJ) আউটপুট সেট করুন।",
+        "page_hotkeys_title": "গ্লোবাল হটকি ও শর্টকাট",
+        "page_hotkeys_sub": "পিসির যেকোনো সফটওয়্যারে ভয়েস টাইপিং শুরু বা থামাতে শর্টকাট নির্ধারণ করুন।",
+        "page_about_title": "অ্যাপ ও নির্মাতা সম্পর্কে",
+        "page_about_sub": "সংস্করণ, প্রযুক্তি এবং কপিরাইট তথ্য।",
+        "hotkey_preview_label": "বর্তমান সক্রিয় শর্টকাট:",
         "home_click_start": "ভয়েস টাইপিং শুরু করতে\nক্লিক করুন",
         "home_listening_stop": "শুনছে ({speech_lang})...\nথামাতে ক্লিক করুন",
         "home_loading": "অফলাইন মডেল লোড হচ্ছে...",
@@ -262,7 +279,8 @@ STRINGS: dict[str, dict[str, str]] = {
             "• দ্রুত মোড: sherpa-onnx (CPU Zipformer2 স্ট্রিমিং)\n"
             "• নির্ভুল / বহুভাষী মোড: Silero VAD + faster-whisper (CPU int8)\n"
             "• গোপনীয়তা: কোনো ক্লাউড বা সার্ভারে অডিও পাঠানো হয় না\n\n"
-            "শর্টকাট: {hotkey} চেপে অথবা ভাসমান উইজেটে ক্লিক করে শুরু/থামান।"
+            "শর্টকাট: {hotkey} চেপে অথবা ভাসমান উইজেটে ক্লিক করে শুরু/থামান।\n\n"
+            "© ২০২৬ মাওলানা মাহমুদুল হাসান আরমান (Maulana Mahmudul Hasan Arman)"
         ),
     },
     "en": {
@@ -289,6 +307,23 @@ STRINGS: dict[str, dict[str, str]] = {
         "nav_settings": "Settings",
         "nav_hotkeys": "Hotkeys",
         "nav_about": "About",
+        "welcome_badge": "Universal Voice Typing • 100% Offline",
+        "welcome_title": "Welcome!",
+        "welcome_creator_name": "Maulana Mahmudul Hasan Arman (মাওলানা মাহমুদুল হাসান আরমান)",
+        "welcome_creator_role": "Creator & Copyright Holder",
+        "welcome_summary": "Fast, private offline voice typing for বাংলা (Unicode & Bijoy SutonnyMJ), English, العربية, and اردو. Everything stays 100% on your PC.",
+        "welcome_copyright": "© 2026 Maulana Mahmudul Hasan Arman (মাওলানা মাহমুদুল হাসান আরমান). All rights reserved.",
+        "welcome_btn_next": "Next →",
+        "btn_show_welcome": "Show Welcome Screen",
+        "page_lm_title": "Language & Model Manager",
+        "page_lm_sub": "Download an offline speech model once and use it forever without internet.",
+        "page_settings_title": "Settings",
+        "page_settings_sub": "Configure speech engine, microphone input, and Bangla Unicode / Bijoy output.",
+        "page_hotkeys_title": "Global Hotkeys",
+        "page_hotkeys_sub": "Set a keyboard shortcut to start or stop voice typing inside any Windows app.",
+        "page_about_title": "About Universal Voice Typing",
+        "page_about_sub": "Version, offline architecture, and copyright information.",
+        "hotkey_preview_label": "Active Shortcut Preview:",
         "home_click_start": "Click to Start\nVoice Typing",
         "home_listening_stop": "Listening ({speech_lang})...\nClick to Stop",
         "home_loading": "Loading offline model...",
@@ -520,7 +555,8 @@ STRINGS: dict[str, dict[str, str]] = {
             "• Fast Mode: sherpa-onnx (CPU Zipformer2 streaming)\n"
             "• Multilingual / Accurate Mode: Silero VAD + faster-whisper (CPU int8)\n"
             "• Privacy First: Zero cloud calls; audio never leaves your PC\n\n"
-            "Tip: Press {hotkey} or click the floating Voice Typing widget anytime."
+            "Tip: Press {hotkey} or click the floating Voice Typing widget anytime.\n\n"
+            "© 2026 Maulana Mahmudul Hasan Arman (মাওলানা মাহমুদুল হাসান আরমান)"
         ),
     },
 }

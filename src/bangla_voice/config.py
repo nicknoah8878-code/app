@@ -189,6 +189,7 @@ class AppConfig:
     trailing_space: bool = True
     start_with_windows: bool = False
     show_main_on_startup: bool = True
+    welcome_seen: bool = False
 
     # Floating bar position (None = top-right near edge or saved user coordinate)
     overlay_x: Optional[int] = None

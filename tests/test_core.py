@@ -135,10 +135,29 @@ class CoreTests(unittest.TestCase):
             "assets/icons/app.ico",
             "assets/icons/tray_idle.png",
             "assets/icons/tray_listening.png",
+            "assets/images/creator.jpg",
             "assets/fonts/README.txt",
         ]
         for rel in expected:
             self.assertTrue((ROOT / rel).exists(), f"Missing file: {rel}")
+
+    def test_creator_copyright_and_settings_cleanup(self) -> None:
+        import bangla_voice
+
+        self.assertIn("Maulana Mahmudul Hasan Arman", bangla_voice.__copyright__)
+        self.assertIn("মাওলানা মাহমুদুল হাসান আরমান", bangla_voice.__copyright__)
+        self.assertIn("Maulana Mahmudul Hasan Arman", (ROOT / "LICENSE").read_text(encoding="utf-8"))
+        self.assertIn("Maulana Mahmudul Hasan Arman", (ROOT / "installer" / "setup.iss").read_text(encoding="utf-8"))
+        self.assertIn(
+            "Maulana Mahmudul Hasan Arman",
+            (ROOT / "packaging" / "version_info.txt").read_text(encoding="utf-8"),
+        )
+        ui_text = (ROOT / "src" / "bangla_voice" / "ui_main.py").read_text(encoding="utf-8")
+        self.assertNotIn("edit_prompt", ui_text)
+        self.assertNotIn("_CorrectionsDialog", ui_text)
+        self.assertNotIn("QGroupBox", ui_text)
+        self.assertIn("_build_welcome_page", ui_text)
+        self.assertIn("creator.jpg", ui_text)
 
     def test_clean_uninstall_script_rules(self) -> None:
         iss_text = (ROOT / "installer" / "setup.iss").read_text(encoding="utf-8")
@@ -443,12 +462,14 @@ class CoreTests(unittest.TestCase):
                 cfg.whisper_initial_prompt = "আসসালামু আলাইকুম"
                 cfg.save_training_samples = True
                 cfg.output_encoding = "bijoy"
+                cfg.welcome_seen = True
                 save_config(cfg)
                 loaded = load_config()
                 self.assertEqual(loaded.recognition_mode, "accurate")
                 self.assertEqual(loaded.whisper_initial_prompt, "আসসালামু আলাইকুম")
                 self.assertTrue(loaded.save_training_samples)
                 self.assertEqual(loaded.output_encoding, "bijoy")
+                self.assertTrue(loaded.welcome_seen)
             finally:
                 if old_appdata is None:
                     os.environ.pop("APPDATA", None)

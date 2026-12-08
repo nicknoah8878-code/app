@@ -16,13 +16,13 @@ VSVersionInfo(
         StringTable(
           '040904B0',
           [
-            StringStruct('CompanyName', 'Bangla Voice Typing'),
-            StringStruct('FileDescription', 'Offline Bengali Voice Typing for Windows'),
+            StringStruct('CompanyName', 'Maulana Mahmudul Hasan Arman'),
+            StringStruct('FileDescription', 'Offline Multi-Language Voice Typing for Windows'),
             StringStruct('FileVersion', '1.0.0.0'),
             StringStruct('InternalName', 'BanglaVoiceTyping'),
-            StringStruct('LegalCopyright', 'MIT License'),
+            StringStruct('LegalCopyright', 'Copyright (c) 2026 Maulana Mahmudul Hasan Arman'),
             StringStruct('OriginalFilename', 'BanglaVoiceTyping.exe'),
-            StringStruct('ProductName', 'Bangla Voice Typing'),
+            StringStruct('ProductName', 'Universal Voice Typing'),
             StringStruct('ProductVersion', '1.0.0.0'),
           ]
         )

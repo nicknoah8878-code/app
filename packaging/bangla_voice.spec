@@ -60,7 +60,7 @@ vad_src = REPO_ROOT / "models" / "silero-vad"
 if vad_src.is_dir():
     datas.append((str(vad_src), "models/silero-vad"))
 
-for asset_dir in ("icons", "fonts", "test_wav"):
+for asset_dir in ("icons", "images", "fonts", "test_wav"):
     src_dir = REPO_ROOT / "assets" / asset_dir
     if src_dir.is_dir():
         datas.append((str(src_dir), f"assets/{asset_dir}"))

@@ -10,12 +10,12 @@
 AppId={{8F2A91B4-4E73-4C6A-9D81-7B3E2A190F52}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
-AppPublisher=Bangla Voice Typing
+AppPublisher=Maulana Mahmudul Hasan Arman
 VersionInfoVersion=1.0.0.0
-VersionInfoCompany=Bangla Voice Typing
-VersionInfoDescription=Bangla Voice Typing Windows Installer
+VersionInfoCompany=Maulana Mahmudul Hasan Arman
+VersionInfoDescription=Universal Voice Typing Windows Installer
 VersionInfoProductName={#MyAppName}
-VersionInfoCopyright=MIT License
+VersionInfoCopyright=Copyright (c) 2026 Maulana Mahmudul Hasan Arman
 DefaultDirName={localappdata}\Programs\BanglaVoiceTyping
 DefaultGroupName={#MyAppName}
 PrivilegesRequired=lowest

@@ -210,7 +210,7 @@ git push -u origin main`;
                 <span dir="rtl" className="inline-block">اردو</span>
               </h1>
               <p className="mt-1 text-sm text-slate-600">
-                Windows 10/11 (64-bit) সম্পূর্ণ অফলাইন বহুভাষী ভয়েস টাইপিং — আধুনিক উইন্ডো ও ভাসমান মিনি উইজেট, বাংলা Unicode ও বিজয় (SutonnyMJ), হালকা ইনস্টলার ও ১০০% ক্লিন আনইনস্টলার।
+                Windows 10/11 (64-bit) সম্পূর্ণ অফলাইন বহুভাষী ভয়েস টাইপিং — স্বাগত স্ক্রিন, আধুনিক Fluent ডিজাইন ও ভাসমান মিনি উইজেট, বাংলা Unicode ও বিজয় (SutonnyMJ), হালকা ইনস্টলার ও ১০০% ক্লিন আনইনস্টলার।
               </p>
             </div>
           </div>
@@ -431,6 +431,10 @@ git push -u origin main`;
           )}
         </section>
       </main>
+
+      <footer className="border-t border-sky-200/70 bg-white/80 py-4 text-center text-xs text-slate-500">
+        © ২০২৬ মাওলানা মাহমুদুল হাসান আরমান (Maulana Mahmudul Hasan Arman) — সর্বস্বত্ব সংরক্ষিত।
+      </footer>
     </div>
   );
 }
