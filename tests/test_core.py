@@ -125,6 +125,7 @@ class CoreTests(unittest.TestCase):
             "src/bangla_voice/cli_test.py",
             "scripts/download_model.py",
             "scripts/generate_icons.py",
+            "scripts/package_zip.py",
             "packaging/bangla_voice.spec",
             "packaging/version_info.txt",
             "installer/setup.iss",
@@ -179,6 +180,31 @@ class CoreTests(unittest.TestCase):
         wf_text = (ROOT / ".github" / "workflows" / "build-windows.yml").read_text(encoding="utf-8")
         self.assertNotIn("prepare-whisper-model", wf_text)
         self.assertNotIn("whisper-bn-ct2-int8", wf_text)
+        self.assertIn("scripts/package_zip.py", wf_text)
+        self.assertIn("BanglaVoiceTyping-Setup-Windows-x64", wf_text)
+        self.assertIn("compression-level: 0", wf_text)
+        self.assertNotIn("Compress-Archive", wf_text)
+
+    def test_package_zip_builder_crc_integrity(self) -> None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("package_zip", ROOT / "scripts" / "package_zip.py")
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            src = tmp_path / "dist_app"
+            (src / "sub").mkdir(parents=True)
+            (src / "app.exe").write_bytes(b"MZ" * 1000)
+            (src / "sub" / "creator.jpg").write_bytes(b"\xff\xd8\xff\xe0" * 200)
+            out_zip = tmp_path / "out.zip"
+            count = mod.build_verified_zip(src, out_zip)
+            self.assertEqual(count, 2)
+            with zipfile.ZipFile(out_zip, "r") as zf:
+                self.assertIsNone(zf.testzip())
+                self.assertEqual(sorted(zf.namelist()), ["app.exe", "sub/creator.jpg"])
 
     def test_strings_have_matching_keys(self) -> None:
         bn_keys = set(STRINGS["bn"].keys())
