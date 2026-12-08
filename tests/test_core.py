@@ -138,6 +138,7 @@ class CoreTests(unittest.TestCase):
             "assets/icons/tray_listening.png",
             "assets/images/creator.jpg",
             "assets/fonts/README.txt",
+            "assets/fonts/kalpurush.ttf",
         ]
         for rel in expected:
             self.assertTrue((ROOT / rel).exists(), f"Missing file: {rel}")
@@ -474,6 +475,8 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(tracker.flush_remainder("আমি বাংলায় গান গাই"), "বাংলায় গান গাই")
 
         cfg = AppConfig()
+        self.assertFalse(cfg.show_main_on_startup)
+        self.assertFalse(cfg.welcome_seen)
         cfg.apply_endpoint_preset("fast")
         self.assertEqual(
             (cfg.rule1_min_trailing_silence, cfg.rule2_min_trailing_silence, cfg.rule3_min_utterance_length),

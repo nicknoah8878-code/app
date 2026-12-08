@@ -85,12 +85,15 @@ class _HotkeyEventFilter(QAbstractNativeEventFilter):
     def nativeEventFilter(self, eventType: object, message: object) -> tuple[bool, int]:
         if sys.platform != "win32":
             return False, 0
-        if eventType in (b"windows_generic_MSG", b"windows_dispatcher_MSG", "windows_generic_MSG", "windows_dispatcher_MSG"):
-            msg = wintypes.MSG.from_address(int(message))
-            if msg.message == WM_HOTKEY and msg.wParam == HOTKEY_ID:
-                if callable(self._on_triggered):
-                    self._on_triggered()
-                return True, 0
+        try:
+            if eventType in (b"windows_generic_MSG", b"windows_dispatcher_MSG", "windows_generic_MSG", "windows_dispatcher_MSG"):
+                msg = wintypes.MSG.from_address(int(message))
+                if msg.message == WM_HOTKEY and msg.wParam == HOTKEY_ID:
+                    if callable(self._on_triggered):
+                        self._on_triggered()
+                    return True, 0
+        except Exception:
+            logger.debug("nativeEventFilter ignored unexpected message", exc_info=True)
         return False, 0
 
 

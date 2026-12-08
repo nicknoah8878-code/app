@@ -537,11 +537,13 @@ class _LanguageTile(QPushButton):
         col.setContentsMargins(0, 0, 0, 0)
         self._lbl_native = QLabel(self)
         nf = QFont()
+        nf.setFamilies(["Kalpurush", "Segoe UI", "Nirmala UI", "Tahoma"])
         nf.setPointSize(11)
         nf.setBold(True)
         self._lbl_native.setFont(nf)
         self._lbl_sub = QLabel(self)
         sf = QFont()
+        sf.setFamilies(["Kalpurush", "Segoe UI", "Nirmala UI", "Tahoma"])
         sf.setPointSize(9)
         self._lbl_sub.setFont(sf)
         col.addWidget(self._lbl_native)
@@ -712,6 +714,9 @@ class MainWindow(QWidget):
         self._shell.setObjectName("MainShell")
         self._shell.setStyleSheet(
             """
+            QWidget, QLabel, QPushButton, QLineEdit, QComboBox, QSpinBox, QTableWidget {
+                font-family: "Kalpurush", "Segoe UI", "Nirmala UI", "Tahoma", sans-serif;
+            }
             QFrame#MainShell {
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #F6FAFF, stop:1 #EAF2FF);
                 border: 1px solid #C6DAF5;

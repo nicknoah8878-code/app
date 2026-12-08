@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import ctypes
+import faulthandler
 import json
 import logging
 import os
 import sys
+import threading
 from dataclasses import asdict, dataclass
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -188,7 +190,7 @@ class AppConfig:
     live_word_typing: bool = True  # Type stable completed words live while speaking (Mode A)
     trailing_space: bool = True
     start_with_windows: bool = False
-    show_main_on_startup: bool = True
+    show_main_on_startup: bool = False
     welcome_seen: bool = False
 
     # Floating bar position (None = top-right near edge or saved user coordinate)
@@ -462,6 +464,22 @@ def setup_logging() -> logging.Logger:
         stream_handler.setLevel(logging.INFO)
         stream_handler.setFormatter(fmt)
         logger.addHandler(stream_handler)
+
+    try:
+        crash_log_path = get_app_data_dir() / "crash_traceback.log"
+        crash_file = open(crash_log_path, "a", encoding="utf-8")
+        faulthandler.enable(file=crash_file, all_threads=True)
+    except Exception:
+        pass
+
+    def _thread_excepthook(args: threading.ExceptHookArgs) -> None:
+        logger.critical(
+            "Unhandled exception in thread %s",
+            getattr(args.thread, "name", "unknown"),
+            exc_info=(args.exc_type, args.exc_value, args.exc_traceback),
+        )
+
+    threading.excepthook = _thread_excepthook
 
     return logger
 

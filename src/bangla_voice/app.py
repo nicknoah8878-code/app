@@ -47,21 +47,38 @@ logger = logging.getLogger(__name__)
 
 
 def _load_bundled_bengali_font(app: QApplication) -> None:
-    """Load Noto Sans Bengali from assets/fonts if present, else rely on Windows fonts."""
+    """Load bundled Kalpurush TTF for crisp Bengali conjuncts (fallback to Nirmala UI / Vrinda)."""
     fonts_dir = resolve_resource_path("assets/fonts")
+    loaded_families: list[str] = []
+    kalpurush_family: Optional[str] = None
+
     if fonts_dir.is_dir():
-        for font_file in sorted(fonts_dir.iterdir()):
-            if font_file.suffix.lower() in (".ttf", ".otf"):
-                font_id = QFontDatabase.addApplicationFont(str(font_file))
-                if font_id >= 0:
-                    families = QFontDatabase.applicationFontFamilies(font_id)
-                    if families:
-                        app.setFont(QFont(families[0], 10))
-                        logger.info("Loaded bundled font: %s (%s)", font_file.name, families[0])
-                        return
-    for fallback in ("Segoe UI", "Nirmala UI", "Vrinda"):
+        font_files = sorted(
+            (f for f in fonts_dir.iterdir() if f.suffix.lower() in (".ttf", ".otf")),
+            key=lambda p: (0 if "kalpurush" in p.name.lower() else 1, p.name.lower()),
+        )
+        for font_file in font_files:
+            font_id = QFontDatabase.addApplicationFont(str(font_file))
+            if font_id >= 0:
+                families = QFontDatabase.applicationFontFamilies(font_id)
+                for fam in families:
+                    loaded_families.append(fam)
+                    if "kalpurush" in fam.lower() and kalpurush_family is None:
+                        kalpurush_family = fam
+                logger.info("Loaded bundled font: %s (%s)", font_file.name, families)
+
+    primary = kalpurush_family or (loaded_families[0] if loaded_families else None)
+    if primary:
+        font = QFont(primary, 10)
+        font.setFamilies([primary, "Segoe UI", "Nirmala UI", "Tahoma"])
+        app.setFont(font)
+        return
+
+    for fallback in ("Kalpurush", "Nirmala UI", "Vrinda", "Segoe UI"):
         if fallback in QFontDatabase.families():
-            app.setFont(QFont(fallback, 10))
+            font = QFont(fallback, 10)
+            font.setFamilies([fallback, "Segoe UI", "Nirmala UI", "Tahoma"])
+            app.setFont(font)
             return
 
 
@@ -92,13 +109,20 @@ def _make_tray_icon(listening: bool) -> QIcon:
 class BanglaVoiceApp(QObject):
     """Coordinates main window, mini floating widget, tray menu, hotkey, multi-language ASR, and typing."""
 
-    def __init__(self, app: QApplication, cfg: AppConfig) -> None:
+    def __init__(
+        self,
+        app: QApplication,
+        cfg: AppConfig,
+        server: Optional[QLocalServer] = None,
+    ) -> None:
         super().__init__()
         self._app = app
         self._cfg = cfg
+        self._server = server
         self._listening = False
         self._engine_state = "idle"
         self._worker: Optional[SpeechEngineWorker] = None
+        self._retired_workers: list[SpeechEngineWorker] = []
 
         self._cached_sherpa: Optional[object] = None
         self._cached_sherpa_sig: Optional[tuple[str, str, int, float, float, float]] = None
@@ -206,7 +230,9 @@ class BanglaVoiceApp(QObject):
         self._refresh_ui_texts()
         self._tray.show()
         self._overlay.show()
-        if self._cfg.show_main_on_startup:
+        # First run: open BOTH the small floating widget and the big Welcome/Main window.
+        # Subsequent runs: open ONLY the small floating mic widget (MainWindow opens via gear/tray).
+        if not self._cfg.welcome_seen or self._cfg.show_main_on_startup:
             self._main_window.show()
 
         ok, err = self._hotkey.register(self._cfg.hotkey)
@@ -456,14 +482,11 @@ class BanglaVoiceApp(QObject):
             self.open_main_window(0)
 
     def notify_already_running(self) -> None:
-        self.open_main_window(0)
+        # Silently reveal the floating mic widget (and Welcome window if not yet seen) without annoying popups
         self.show_floating_bar()
-        self._tray.showMessage(
-            tr(self._cfg.language, "app_title"),
-            tr(self._cfg.language, "notify_already_running"),
-            QSystemTrayIcon.MessageIcon.Information,
-            2500,
-        )
+        self._overlay.raise_()
+        if not self._cfg.welcome_seen:
+            self.open_main_window(0)
 
     def _notify_error(self, title: str, message: str) -> None:
         self._tray.showMessage(title, message, QSystemTrayIcon.MessageIcon.Warning, 5000)
@@ -502,6 +525,14 @@ class BanglaVoiceApp(QObject):
             if self._cached_sherpa is not None and self._cached_sherpa_sig == sig:
                 worker.set_cached_recognizer(self._cached_sherpa)  # type: ignore[attr-defined]
 
+        if self._worker is not None:
+            if self._worker.isRunning():
+                self._worker.request_stop()
+                self._worker.wait(1500)
+            if self._worker is not None and self._worker.isRunning():
+                self._retired_workers.append(self._worker)
+                self._worker = None
+
         worker.model_loaded.connect(self._on_model_loaded)
         worker.partial_text.connect(self._on_partial_text)
         worker.audio_level.connect(self._on_audio_level)
@@ -509,7 +540,7 @@ class BanglaVoiceApp(QObject):
         worker.final_text.connect(self._on_final_text)
         worker.utterance_audio_ready.connect(self._on_utterance_audio_ready)
         worker.error_occurred.connect(self._on_worker_error)
-        worker.finished.connect(self._on_worker_finished)
+        worker.finished.connect(lambda w=worker: self._on_worker_finished(w))
 
         self._worker = worker
         self._listening = True
@@ -526,6 +557,9 @@ class BanglaVoiceApp(QObject):
         self._engine_state = "idle"
         if self._worker is not None:
             self._worker.request_stop()
+            if self._worker.isRunning():
+                self._retired_workers.append(self._worker)
+            self._worker = None
         self._overlay.set_idle()
         self._main_window.set_preview_text("")
         self._refresh_ui_texts()
@@ -609,14 +643,18 @@ class BanglaVoiceApp(QObject):
         self._notify_error(title, msg)
         self.stop_listening()
 
-    def _on_worker_finished(self) -> None:
-        self._listening = False
-        self._engine_state = "idle"
-        self._overlay.set_idle()
-        self._refresh_ui_texts()
-        if self._worker is not None:
-            self._worker.deleteLater()
+    def _on_worker_finished(self, worker: Optional[SpeechEngineWorker] = None) -> None:
+        target = worker or self._worker
+        if target is self._worker:
+            self._listening = False
+            self._engine_state = "idle"
+            self._overlay.set_idle()
+            self._refresh_ui_texts()
             self._worker = None
+        if target is not None:
+            if target in self._retired_workers:
+                self._retired_workers.remove(target)
+            target.deleteLater()
 
     def _on_admin_required(self) -> None:
         self._notify_error(
@@ -644,11 +682,29 @@ class BanglaVoiceApp(QObject):
     def show_about(self) -> None:
         self.open_main_window(4)
 
+    def _release_single_instance_server(self) -> None:
+        if self._server is not None:
+            try:
+                self._server.close()
+            except Exception:
+                pass
+            self._server = None
+        try:
+            QLocalServer.removeServer(SINGLE_INSTANCE_NAME)
+        except Exception:
+            pass
+
     def quit_app(self) -> None:
+        self._release_single_instance_server()
         self.stop_listening()
-        if self._worker is not None:
-            self._worker.wait(2500)
-        self._collector.flush(timeout=3.0)
+        for w in list(self._retired_workers):
+            if w.isRunning():
+                w.request_stop()
+                w.wait(2000)
+        if self._worker is not None and self._worker.isRunning():
+            self._worker.request_stop()
+            self._worker.wait(2000)
+        self._collector.flush(timeout=2.0)
         self._hotkey.cleanup()
         self._main_window.hide()
         self._main_window.deleteLater()
@@ -691,8 +747,9 @@ def main() -> int:
     server.listen(SINGLE_INSTANCE_NAME)
 
     cfg = load_config()
-    controller = BanglaVoiceApp(app, cfg)
+    controller = BanglaVoiceApp(app, cfg, server=server)
     _install_global_exception_hook(controller)
+    app.aboutToQuit.connect(controller._release_single_instance_server)
 
     def _on_new_connection() -> None:
         conn = server.nextPendingConnection()
@@ -703,5 +760,5 @@ def main() -> int:
     server.newConnection.connect(_on_new_connection)
 
     exit_code = app.exec()
-    server.close()
+    controller._release_single_instance_server()
     return exit_code

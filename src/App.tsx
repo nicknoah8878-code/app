@@ -43,8 +43,8 @@ const STEPS_BN = [
   },
   {
     step: '৩',
-    title: 'Releases থেকে সরাসরি .exe নামান (কোনো ZIP ছাড়াই)',
-    body: 'GitHub Actions-এ Build Windows App শেষ হলে আপনার রিপোজিটরির Releases (Latest) থেকে সরাসরি BanglaVoiceTyping-Setup.exe নামিয়ে ইনস্টল করুন—তাহলে কোনো WinRAR বা আনজিপের ঝামেলাই থাকবে না।',
+    title: 'ইনস্টলার ডাউনলোড করুন (Setup-Windows-x64 বা Releases)',
+    body: 'GitHub Actions-এ Build শেষ হলে দুটি ফাইলের মধ্যে শুধু BanglaVoiceTyping-Setup-Windows-x64 ডাউনলোড করুন (Portable-এর দরকার নেই), অথবা আপনার রিপোজিটরির Releases থেকে সরাসরি BanglaVoiceTyping-Setup.exe নামিয়ে ইনস্টল করুন।',
   },
 ];
 

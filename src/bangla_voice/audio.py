@@ -162,19 +162,24 @@ class AudioCapture:
         blocksize = max(160, int(self._sample_rate * CHUNK_DURATION_SEC))
 
         def _callback(indata: np.ndarray, frames: int, time_info: object, status: sd.CallbackFlags) -> None:
-            self._last_callback_time = time.monotonic()
-            if status:
-                logger.debug("Audio callback status: %s", status)
-            mono = np.array(indata[:, 0], dtype=np.float32, copy=True)
-            chunk = AudioChunk(samples=mono, sample_rate=self._sample_rate)
             try:
-                self._queue.put_nowait(chunk)
-            except queue.Full:
+                self._last_callback_time = time.monotonic()
+                if status:
+                    logger.debug("Audio callback status: %s", status)
+                if indata.size == 0:
+                    return
+                mono = np.array(indata[:, 0], dtype=np.float32, copy=True)
+                chunk = AudioChunk(samples=mono, sample_rate=self._sample_rate)
                 try:
-                    self._queue.get_nowait()
                     self._queue.put_nowait(chunk)
-                except queue.Empty:
-                    pass
+                except queue.Full:
+                    try:
+                        self._queue.get_nowait()
+                        self._queue.put_nowait(chunk)
+                    except queue.Empty:
+                        pass
+            except Exception:
+                pass
 
         self._last_callback_time = time.monotonic()
         self._stream = sd.InputStream(
@@ -196,7 +201,10 @@ class AudioCapture:
             try:
                 self._stream.stop()
             except Exception:
-                pass
+                try:
+                    self._stream.abort()
+                except Exception:
+                    pass
             try:
                 self._stream.close()
             except Exception:

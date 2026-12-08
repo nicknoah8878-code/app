@@ -1,5 +1,5 @@
-Place NotoSansBengali-Regular.ttf (from Google Fonts, SIL Open Font License 1.1) in this folder.
-Download from: https://fonts.google.com/noto/specimen/Noto+Sans+Bengali
+Bundled Bengali UI Font: Kalpurush (kalpurush.ttf)
+Source: OmicronLab (https://www.omicronlab.com/download/fonts/kalpurush.ttf)
 
-If this folder does not contain a .ttf/.otf file yet, the app automatically falls back to
-Windows built-in Bengali fonts (such as Nirmala UI or Vrinda).
+Kalpurush renders Bengali conjuncts (যুক্তবর্ণ) cleanly across all Windows 10/11 versions.
+If absent, the app automatically falls back to Kalpurush (if installed), Nirmala UI, or Vrinda.
